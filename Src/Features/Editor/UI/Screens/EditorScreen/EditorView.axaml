@@ -20,6 +20,9 @@
           <material:MaterialIcon Kind="Star" Width="18" Height="18" />
         </Button>
         <Border Classes="toolbarSeparator" />
+        <Button x:Name="NewNoteButton" Classes="icon" ToolTip.Tip="{x:Static res:EditorStrings.NewNote}">
+          <material:MaterialIcon Kind="FilePlusOutline" Width="18" Height="18" />
+        </Button>
         <Button x:Name="OpenFileButton" Classes="icon" ToolTip.Tip="{x:Static res:EditorStrings.OpenFile}">
           <material:MaterialIcon Kind="FolderOpen" Width="18" Height="18" />
         </Button>

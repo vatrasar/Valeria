@@ -5,6 +5,8 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml;
 using Avalonia;
 using Avalonia.Controls;
@@ -12,13 +14,16 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.ReactiveUI;
+using Avalonia.Threading;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
 using ReactiveUI;
 using Splat;
+using Valeria.Src.Core.Domain.Enums;
 using Valeria.Src.Core.Markdown;
 using Valeria.Src.Features.Editor.Domain.Services;
 using Valeria.Src.Features.Editor.Resources;
+using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.UnsavedChangesDialog;
 
 namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 
@@ -26,7 +31,8 @@ namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 /// Editor screen: split markdown source editor with live styled preview.
 /// Purpose: edit markdown with syntax colored source on the left and rendered
 /// dark preview with highlighted code blocks on the right.
-/// Available functionalities: open/save/save-as files, inline formatting
+/// Available functionalities: create new note without a backing file (Ctrl+N)
+/// with unsaved changes confirmation dialog, open/save/save-as files, inline formatting
 /// (bold, italic, strike, code, link), block formatting (headings, lists,
 /// quote, code fence, table), Ctrl+Enter list continuation, automatic renumbering of
 /// ordered lists when an item is deleted, editor panel
@@ -44,7 +50,7 @@ namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 /// (ItemsControl), PreviewScroller (ScrollViewer), PreviewSearchBar, PreviewSearchTextBox,
 /// SearchMatchCaseToggleButton, SearchMatchCountLabel, SearchPreviousButton,
 /// SearchNextButton, CloseSearchButton, PreviewContextMenu, PreviewCopyMenuItem, code language completion window, EditorToggleButton,
-/// SettingsButton, formatting toolbar, ToggleDockButton, FilesDockControl (FilesDockView),
+/// SettingsButton, formatting toolbar, NewNoteButton, ToggleDockButton, FilesDockControl (FilesDockView),
 /// status bar.
 /// Navigate From: application startup, settings screen (back navigation).
 /// Navigate To: settings screen.
@@ -123,6 +129,8 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
         {
             FilesDockControl.ViewModel = ViewModel?.FilesDock;
             ViewModel?.SetTopLevelProvider(() => TopLevel.GetTopLevel(this));
+            ViewModel?.SetUnsavedChangesPrompter(PromptUnsavedChangesAsync);
+            Disposable.Create(() => ViewModel?.SetUnsavedChangesPrompter(null)).DisposeWith(disposables);
 
             _shortcutController.Attach(disposables);
             _searchController.Attach(disposables);
@@ -328,12 +336,39 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
 
     private void BindFileCommands(CompositeDisposable disposables)
     {
+        this.BindCommand(ViewModel, viewModel => viewModel.NewNoteCommand, view => view.NewNoteButton);
         this.BindCommand(ViewModel, viewModel => viewModel.FilesDock.ToggleDockExpansionCommand, view => view.ToggleDockButton);
         this.BindCommand(ViewModel, viewModel => viewModel.OpenFileCommand, view => view.OpenFileButton);
         this.BindCommand(ViewModel, viewModel => viewModel.SaveFileCommand, view => view.SaveFileButton);
         this.BindCommand(ViewModel, viewModel => viewModel.SaveFileAsCommand, view => view.SaveFileAsButton);
         this.BindCommand(ViewModel, viewModel => viewModel.ToggleEditorCommand, view => view.EditorToggleButton);
         this.BindCommand(ViewModel, viewModel => viewModel.NavigateToSettingsCommand, view => view.SettingsButton);
+
+        this.WhenAnyObservable(view => view.ViewModel!.NewNoteCommand)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(Observer.Create<bool>(created =>
+            {
+                if (created)
+                    ResetViewForNewNote();
+            }))
+            .DisposeWith(disposables);
+    }
+
+    private async Task<UnsavedChangesAction> PromptUnsavedChangesAsync(string documentName, CancellationToken cancellationToken)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            return UnsavedChangesAction.Cancel;
+
+        UnsavedChangesDialog dialog = new(documentName);
+        return await dialog.ShowDialog<UnsavedChangesAction>(owner);
+    }
+
+    private void ResetViewForNewNote()
+    {
+        _scrollSyncController.ClearHighlight();
+        _previewSelectionController.ClearSelection();
+        PreviewScroller.Offset = Vector.Zero;
+        Dispatcher.UIThread.Post(() => SourceEditor.Focus(), DispatcherPriority.Input);
     }
 
     private void TrackFormattingButtons(CompositeDisposable disposables)

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Valeria.Src.Core.Config;
+using Valeria.Src.Core.Domain.Enums;
 using Valeria.Src.Core.Markdown;
 using Valeria.Src.Core.Mvvm;
 using Valeria.Src.Core.Services;
@@ -38,6 +39,7 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
     private readonly EditorFormatHandler _formatHandler;
     private bool _isInitialized;
     private bool _isPrewarmed;
+    private Func<string, CancellationToken, Task<UnsavedChangesAction>>? _unsavedChangesPrompter;
 
     public string? UrlPathSegment => "editor";
 
@@ -160,6 +162,27 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
     public void SetTopLevelProvider(Func<TopLevel?> provider)
     {
         _dialogs.SetTopLevelProvider(provider);
+    }
+
+    /// <summary>
+    /// Registers the confirmation dialog handler invoked before discarding unsaved changes.
+    /// Invoked by EditorView on activation.
+    /// </summary>
+    public void SetUnsavedChangesPrompter(Func<string, CancellationToken, Task<UnsavedChangesAction>>? prompter)
+    {
+        _unsavedChangesPrompter = prompter;
+    }
+
+    /// <summary>
+    /// Confirms saving or discarding unsaved changes before closing the application window.
+    /// Returns true when closing may proceed, or false when cancelled or saving failed.
+    /// Invoked by MainWindow when handling the window closing event.
+    /// </summary>
+    public Task<bool> ConfirmCanCloseAsync(
+        Func<string, CancellationToken, Task<UnsavedChangesAction>>? prompter,
+        CancellationToken cancellationToken)
+    {
+        return _documentCoordinator.ConfirmUnsavedChangesAsync(prompter ?? _unsavedChangesPrompter, cancellationToken);
     }
 
     /// <summary>
@@ -321,6 +344,28 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
     /// </summary>
     public FormattingResult? RenumberOrderedListAfterDeletion(int offset) =>
         _formatHandler.RenumberOrderedListAfterDeletion(offset);
+
+    [ReactiveCommand]
+    private async Task<bool> NewNote(CancellationToken cancellationToken)
+    {
+        bool created = await _documentCoordinator.CreateNewNoteWithConfirmationAsync(
+            _unsavedChangesPrompter,
+            cancellationToken);
+
+        if (!created)
+            return false;
+
+        UpdateState(state => state with
+        {
+            IsEditorVisible = true,
+            IsPreviewSearchOpen = false,
+            PreviewSearchQuery = string.Empty,
+            PreviewSearchMatchIndex = 0,
+            PreviewSearchMatchCount = 0
+        });
+
+        return true;
+    }
 
     [ReactiveCommand]
     private Task OpenFile(CancellationToken cancellationToken) => _documentCoordinator.OpenFileAsync(cancellationToken);

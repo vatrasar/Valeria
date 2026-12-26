@@ -34,6 +34,16 @@ public static class EditorStrings
 
     public static string OpenFile => ResourceManager.GetString("OpenFile", _resourceCulture)!;
 
+    public static string NewNote => ResourceManager.GetString("NewNote", _resourceCulture)!;
+
+    public static string UnsavedChangesTitle => ResourceManager.GetString("UnsavedChangesTitle", _resourceCulture)!;
+
+    public static string UnsavedChangesMessage => ResourceManager.GetString("UnsavedChangesMessage", _resourceCulture)!;
+
+    public static string UnsavedChangesCloseMessage => ResourceManager.GetString("UnsavedChangesCloseMessage", _resourceCulture)!;
+
+    public static string DiscardChanges => ResourceManager.GetString("DiscardChanges", _resourceCulture)!;
+
     public static string SaveFile => ResourceManager.GetString("SaveFile", _resourceCulture)!;
 
     public static string SaveFileAs => ResourceManager.GetString("SaveFileAs", _resourceCulture)!;

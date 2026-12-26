@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="using:Valeria.Src.Features.Editor.Resources"
+        xmlns:sharedRes="using:Valeria.Src.Shared.Resources"
+        x:Class="Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.UnsavedChangesDialog.UnsavedChangesDialog"
+        Classes="unsavedChangesDialog"
+        Title="{x:Static res:EditorStrings.UnsavedChangesTitle}"
+        Width="440"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <StyleInclude Source="ComponentStyles/UnsavedChangesDialogStyles.axaml" />
+  </Window.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <Border Grid.Row="0" Classes="dialogBody">
+      <TextBlock x:Name="MessageTextBlock" Classes="dialogMessage" />
+    </Border>
+    <Border Grid.Row="1" Classes="dialogFooter">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="CancelChangesButton"
+                Classes="dialogSecondary"
+                IsCancel="True"
+                Content="{x:Static sharedRes:GlobalStrings.Cancel}" />
+        <Button x:Name="DiscardChangesButton"
+                Classes="dialogSecondary"
+                Content="{x:Static res:EditorStrings.DiscardChanges}" />
+        <Button x:Name="SaveChangesButton"
+                Classes="dialogPrimary"
+                IsDefault="True"
+                Content="{x:Static sharedRes:GlobalStrings.Save}" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

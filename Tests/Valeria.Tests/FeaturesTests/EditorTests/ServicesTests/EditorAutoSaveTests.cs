@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Options;
 using ReactiveUI;
 using Valeria.Src.Core.Config;
+using Valeria.Src.Core.Domain.Enums;
 using Valeria.Src.Core.Domain.Models;
 using Valeria.Src.Core.Markdown;
 using Valeria.Src.Core.Services;
@@ -173,13 +174,212 @@ public sealed class EditorAutoSaveTests
         Assert.Equal(countAfterInit + 1, imageLoader.ClearCacheCallCount);
     }
 
+    [Fact]
+    public async Task NewNote_WhenClean_ClearsDocumentStateAndResetsDock()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("initial content");
+        FakeSettingsService settings = new(true);
+        FakeFilesDockService dockService = new();
+        EditorViewModel editor = CreateEditor(files, settings, "/path/to/note.md", filesDockService: dockService);
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            editor.OpenPreviewSearchCommand.Execute().Subscribe();
+            editor.SetPreviewSearchQuery("initial");
+            bool created = await editor.NewNoteCommand.Execute().FirstAsync();
+            Assert.True(created);
+        }, CancellationToken.None);
+
+        Assert.Equal(string.Empty, editor.State.MarkdownText);
+        Assert.Null(editor.State.FilePath);
+        Assert.False(editor.State.IsDirty);
+        Assert.Equal(0, editor.State.WordCount);
+        Assert.Equal("Untitled", editor.State.DocumentTitle);
+        Assert.True(editor.State.IsEditorVisible);
+        Assert.False(editor.State.IsPreviewSearchOpen);
+        Assert.Equal(string.Empty, editor.State.PreviewSearchQuery);
+        Assert.Null(editor.FilesDock.State.CurrentFilePath);
+        Assert.False(editor.FilesDock.State.CanAddCurrentFile);
+    }
+
+    [Fact]
+    public async Task AutoSave_WhenEnabledOnNewNote_DoesNotWriteToDisk()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("existing content");
+        FakeSettingsService settings = new(true);
+        EditorViewModel editor = CreateEditor(files, settings, "/path/to/existing.md");
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            await editor.NewNoteCommand.Execute().FirstAsync();
+            editor.SetMarkdownText("quick scratch note");
+        }, CancellationToken.None);
+
+        Assert.True(editor.State.IsDirty);
+        Assert.Null(editor.State.FilePath);
+
+        await Task.Delay(400);
+
+        await session.Dispatch(() =>
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(editor.State.IsDirty);
+            Assert.Null(files.WrittenContent);
+            Assert.Null(files.WrittenPath);
+        }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task SaveFile_OnNewNote_OpensSaveAsDialogAndEnablesAutoSave()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("welcome");
+        FakeSettingsService settings = new(true);
+        FakeFileDialogService dialogs = new() { SaveDialogResult = "/path/to/saved-note.md" };
+        FakeFilesDockService dockService = new();
+        EditorViewModel editor = CreateEditor(files, settings, initialFilePath: string.Empty, filesDockService: dockService, dialogs: dialogs);
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            await editor.NewNoteCommand.Execute().FirstAsync();
+            editor.SetMarkdownText("first draft");
+            await editor.SaveFileCommand.Execute().FirstAsync();
+        }, CancellationToken.None);
+
+        Assert.Equal("/path/to/saved-note.md", editor.State.FilePath);
+        Assert.Equal("first draft", files.WrittenContent);
+        Assert.Equal("/path/to/saved-note.md", files.WrittenPath);
+        Assert.Equal(1, dialogs.SaveDialogCallCount);
+        Assert.False(editor.State.IsDirty);
+
+        await WaitForConditionAsync(session, () => dockService.RecordFileOpenCallCount == 1, 3000);
+
+        await session.Dispatch(() =>
+        {
+            editor.SetMarkdownText("second draft");
+        }, CancellationToken.None);
+
+        await WaitForConditionAsync(session, () => !editor.State.IsDirty && files.WrittenContent == "second draft", 3000);
+
+        Assert.Equal("second draft", files.WrittenContent);
+        Assert.Equal("/path/to/saved-note.md", files.WrittenPath);
+        Assert.Equal(1, dialogs.SaveDialogCallCount);
+    }
+
+    [Fact]
+    public async Task NewNote_WhenDirtyAndUserCancels_PreservesCurrentDocument()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("original");
+        FakeSettingsService settings = new(false);
+        EditorViewModel editor = CreateEditor(files, settings, "/path/to/original.md");
+        string? promptedName = null;
+        editor.SetUnsavedChangesPrompter((name, _) =>
+        {
+            promptedName = name;
+            return Task.FromResult(UnsavedChangesAction.Cancel);
+        });
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            editor.SetMarkdownText("unsaved edit");
+            bool created = await editor.NewNoteCommand.Execute().FirstAsync();
+            Assert.False(created);
+        }, CancellationToken.None);
+
+        Assert.Equal("original.md", promptedName);
+        Assert.Equal("unsaved edit", editor.State.MarkdownText);
+        Assert.Equal("/path/to/original.md", editor.State.FilePath);
+        Assert.True(editor.State.IsDirty);
+    }
+
+    [Fact]
+    public async Task NewNote_WhenDirtyAndUserDiscards_CreatesEmptyNote()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("original");
+        FakeSettingsService settings = new(false);
+        EditorViewModel editor = CreateEditor(files, settings, "/path/to/original.md");
+        editor.SetUnsavedChangesPrompter((_, _) => Task.FromResult(UnsavedChangesAction.Discard));
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            editor.SetMarkdownText("unsaved edit");
+            bool created = await editor.NewNoteCommand.Execute().FirstAsync();
+            Assert.True(created);
+        }, CancellationToken.None);
+
+        Assert.Equal(string.Empty, editor.State.MarkdownText);
+        Assert.Null(editor.State.FilePath);
+        Assert.False(editor.State.IsDirty);
+        Assert.Null(files.WrittenContent);
+        Assert.True(editor.State.IsEditorVisible);
+    }
+
+    [Fact]
+    public async Task NewNote_WhenDirtyAndUserSaves_SavesThenCreatesEmptyNote()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("original");
+        FakeSettingsService settings = new(false);
+        EditorViewModel editor = CreateEditor(files, settings, "/path/to/original.md");
+        editor.SetUnsavedChangesPrompter((_, _) => Task.FromResult(UnsavedChangesAction.Save));
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            editor.SetMarkdownText("saved before new");
+            bool created = await editor.NewNoteCommand.Execute().FirstAsync();
+            Assert.True(created);
+        }, CancellationToken.None);
+
+        Assert.Equal("saved before new", files.WrittenContent);
+        Assert.Equal("/path/to/original.md", files.WrittenPath);
+        Assert.Equal(string.Empty, editor.State.MarkdownText);
+        Assert.Null(editor.State.FilePath);
+        Assert.False(editor.State.IsDirty);
+        Assert.True(editor.State.IsEditorVisible);
+    }
+
+    [Fact]
+    public async Task NewNote_WhenDirtyAndUserChoosesSaveButCancelsSaveDialog_PreservesCurrentDocument()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        FakeEditorFileService files = new("welcome");
+        FakeSettingsService settings = new(false);
+        FakeFileDialogService dialogs = new() { SaveDialogResult = null };
+        EditorViewModel editor = CreateEditor(files, settings, initialFilePath: string.Empty, dialogs: dialogs);
+        editor.SetUnsavedChangesPrompter((_, _) => Task.FromResult(UnsavedChangesAction.Save));
+
+        await session.Dispatch(async () =>
+        {
+            await editor.InitializeAsync(CancellationToken.None);
+            editor.SetMarkdownText("unsaved untitled note");
+            bool created = await editor.NewNoteCommand.Execute().FirstAsync();
+            Assert.False(created);
+        }, CancellationToken.None);
+
+        Assert.Equal(1, dialogs.SaveDialogCallCount);
+        Assert.Equal("unsaved untitled note", editor.State.MarkdownText);
+        Assert.True(editor.State.IsDirty);
+        Assert.Null(files.WrittenContent);
+    }
+
     private static EditorViewModel CreateEditor(
         FakeEditorFileService files,
         FakeSettingsService settings,
         string initialFilePath,
         IScreen? hostScreen = null,
         IFilesDockService? filesDockService = null,
-        IMarkdownImageLoader? imageLoader = null)
+        IMarkdownImageLoader? imageLoader = null,
+        FakeFileDialogService? dialogs = null)
     {
         IOptions<AppConfig> config = Options.Create(new AppConfig
         {
@@ -196,7 +396,7 @@ public sealed class EditorAutoSaveTests
             files,
             new FakePreviewBuilder(),
             new FakeSyntaxService(),
-            new FakeFileDialogService(),
+            dialogs ?? new FakeFileDialogService(),
             settings,
             config,
             initialFilePath,
@@ -361,13 +561,21 @@ public sealed class EditorAutoSaveTests
 
     private sealed class FakeFileDialogService : IFileDialogService
     {
+        public string? SaveDialogResult { get; set; }
+
+        public int SaveDialogCallCount { get; private set; }
+
         public void SetTopLevelProvider(Func<TopLevel?> provider)
         {
         }
 
         public Task<string?> PickMarkdownFileToOpenAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
-        public Task<string?> PickMarkdownFileToSaveAsync(string? suggestedFileName, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+        public Task<string?> PickMarkdownFileToSaveAsync(string? suggestedFileName, CancellationToken cancellationToken)
+        {
+            SaveDialogCallCount++;
+            return Task.FromResult(SaveDialogResult);
+        }
     }
 
     private sealed class FakeFilesDockService : IFilesDockService

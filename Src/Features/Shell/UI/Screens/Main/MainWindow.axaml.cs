@@ -1,9 +1,15 @@
 using System;
+using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.ReactiveUI;
+using Valeria.Src.Core.Domain.Enums;
+using Valeria.Src.Features.Editor.Resources;
 using Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
+using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.UnsavedChangesDialog;
 using Valeria.Src.Features.Settings.Resources;
 using Valeria.Src.Features.Settings.UI.Screens.SettingsScreen;
 using Valeria.Src.Shared.Resources;
@@ -14,7 +20,7 @@ namespace Valeria.Src.Features.Shell.UI.Screens.Main;
 /// <summary>
 /// Application shell window: hosts the router outlet and tracks the document title.
 /// Purpose: display the active routed screen and reflect the edited document name.
-/// Available functionalities: routing outlet, window title tracking.
+/// Available functionalities: routing outlet, window title tracking, unsaved changes confirmation on close.
 /// Key UI elements: MainRouter (RoutedViewHost).
 /// Navigate From: application startup.
 /// Navigate To: editor screen, settings screen.
@@ -22,10 +28,14 @@ namespace Valeria.Src.Features.Shell.UI.Screens.Main;
 public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 {
     private IDisposable? _titleSubscription;
+    private Func<string, CancellationToken, Task<UnsavedChangesAction>>? _closeConfirmationPrompter;
+    private bool _isCloseConfirmed;
+    private bool _isHandlingClose;
 
     public MainWindow()
     {
         InitializeComponent();
+        Closing += OnClosing;
 
         this.WhenActivated(disposables =>
         {
@@ -39,6 +49,57 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
             ViewModel?.NavigateToEditor();
         });
+    }
+
+    /// <summary>
+    /// Overrides the unsaved changes confirmation prompt shown before closing the window.
+    /// Used by automated tests to supply a non-blocking choice.
+    /// </summary>
+    public void SetCloseConfirmationPrompter(Func<string, CancellationToken, Task<UnsavedChangesAction>>? prompter)
+    {
+        _closeConfirmationPrompter = prompter;
+    }
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs args)
+    {
+        if (_isCloseConfirmed)
+            return;
+
+        EditorViewModel? editor = ViewModel?.Router.NavigationStack.OfType<EditorViewModel>().LastOrDefault();
+        if (editor is null || !editor.State.IsDirty)
+            return;
+
+        args.Cancel = true;
+
+        if (_isHandlingClose)
+            return;
+
+        _isHandlingClose = true;
+        try
+        {
+            if (ViewModel?.Router.GetCurrentViewModel() is not EditorViewModel)
+                editor.SetTopLevelProvider(() => this);
+
+            Func<string, CancellationToken, Task<UnsavedChangesAction>> prompter =
+                _closeConfirmationPrompter ?? PromptUnsavedChangesAsync;
+
+            bool canClose = await editor.ConfirmCanCloseAsync(prompter, CancellationToken.None);
+            if (!canClose)
+                return;
+
+            _isCloseConfirmed = true;
+            Close();
+        }
+        finally
+        {
+            _isHandlingClose = false;
+        }
+    }
+
+    private Task<UnsavedChangesAction> PromptUnsavedChangesAsync(string documentName, CancellationToken cancellationToken)
+    {
+        UnsavedChangesDialog dialog = new(documentName, EditorStrings.UnsavedChangesCloseMessage);
+        return dialog.ShowDialog<UnsavedChangesAction>(this);
     }
 
     private void AttachTitleTracker()

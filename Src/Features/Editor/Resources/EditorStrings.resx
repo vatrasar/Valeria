@@ -15,6 +15,21 @@
   <data name="OpenFile" xml:space="preserve">
     <value>Open file</value>
   </data>
+  <data name="NewNote" xml:space="preserve">
+    <value>New note (Ctrl+N)</value>
+  </data>
+  <data name="UnsavedChangesTitle" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="UnsavedChangesMessage" xml:space="preserve">
+    <value>You have unsaved changes in "{0}". Do you want to save them before creating a new note?</value>
+  </data>
+  <data name="UnsavedChangesCloseMessage" xml:space="preserve">
+    <value>You have unsaved changes in "{0}". Do you want to save them before closing?</value>
+  </data>
+  <data name="DiscardChanges" xml:space="preserve">
+    <value>Don't save</value>
+  </data>
   <data name="SaveFile" xml:space="preserve">
     <value>Save</value>
   </data>

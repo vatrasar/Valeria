@@ -148,6 +148,10 @@ public sealed class EditorShortcutController
     {
         switch (keyEvent.Key)
         {
+            case Key.N:
+                viewModel.NewNoteCommand.Execute().Subscribe();
+                keyEvent.Handled = true;
+                break;
             case Key.O:
                 viewModel.OpenFileCommand.Execute().Subscribe();
                 keyEvent.Handled = true;

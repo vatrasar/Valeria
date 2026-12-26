@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reactive.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReactiveUI;
 using Splat;
+using Valeria.Src.Core.Domain.Enums;
 using Valeria.Src.Core.Markdown;
 using Valeria.Src.Features.Editor.Domain.Services;
 using Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
@@ -199,6 +201,7 @@ public sealed class EditorScreenBasicIntegrationTests
 
                 MainWindowViewModel shell = provider.GetRequiredService<MainWindowViewModel>();
                 MainWindow mainWindow = new() { ViewModel = shell, Width = 1280, Height = 800 };
+                mainWindow.SetCloseConfirmationPrompter((_, _) => Task.FromResult(UnsavedChangesAction.Discard));
                 mainWindow.Show();
                 Dispatcher.UIThread.RunJobs();
 
@@ -438,5 +441,61 @@ public sealed class EditorScreenBasicIntegrationTests
 
         Assert.NotNull(result);
         Assert.Equal("1. A\n2. B\n3. C\n4. D\n5. F\n6. G", editor.State.MarkdownText);
+    }
+
+    [Fact]
+    public async Task NewNoteCommand_OpensEditorAndClearsContent()
+    {
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());
+        Window? window = null;
+
+        try
+        {
+            (window, EditorViewModel editor) = await EditorScreenTestHelpers.SetupEditorAsync(session);
+
+            (bool created, bool hasButton, bool isEditorVisible, string sourceText, string viewModelText, string titleLabel, bool isEmptyHintVisible) =
+                await session.Dispatch(async () =>
+                {
+                    EditorView view = EditorScreenTestHelpers.RequireView(window);
+                    Button? newNoteButton = view.FindControl<Button>("NewNoteButton");
+                    Assert.False(editor.State.IsEditorVisible);
+                    Assert.False(string.IsNullOrEmpty(editor.State.MarkdownText));
+
+                    bool result = await editor.NewNoteCommand.Execute().FirstAsync();
+                    Dispatcher.UIThread.RunJobs();
+
+                    TextEditor source = EditorScreenTestHelpers.RequireSourceEditor(view);
+                    TextBlock title = view.FindControl<TextBlock>("DocumentTitleLabel")
+                        ?? throw new InvalidOperationException("DocumentTitleLabel not found.");
+                    TextBlock emptyHint = view.FindControl<TextBlock>("EmptyHint")
+                        ?? throw new InvalidOperationException("EmptyHint not found.");
+
+                    return (
+                        result,
+                        newNoteButton is not null,
+                        editor.State.IsEditorVisible,
+                        source.Text,
+                        editor.State.MarkdownText,
+                        title.Text ?? string.Empty,
+                        emptyHint.IsVisible);
+                }, CancellationToken.None);
+
+            Assert.True(created);
+            Assert.True(hasButton);
+            Assert.True(isEditorVisible);
+            Assert.Equal(string.Empty, sourceText);
+            Assert.Equal(string.Empty, viewModelText);
+            Assert.Equal("Untitled", titleLabel);
+            Assert.True(isEmptyHintVisible);
+        }
+        finally
+        {
+            if (window is not null)
+                await session.Dispatch(() =>
+                {
+                    window.Close();
+                    Dispatcher.UIThread.RunJobs();
+                }, CancellationToken.None);
+        }
     }
 }

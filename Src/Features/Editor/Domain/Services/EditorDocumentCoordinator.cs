@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using Valeria.Src.Core.Domain.Enums;
 using Valeria.Src.Core.Markdown;
 using Valeria.Src.Core.Services;
 using Valeria.Src.Features.Editor.Domain.Models;
@@ -85,26 +86,61 @@ public sealed class EditorDocumentCoordinator
         }
     }
 
-    public async Task SaveFileAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Creates an empty in-memory note without a backing file path.
+    /// Auto-save stays inactive until the note is saved via Save or Save As.
+    /// Invoked by EditorViewModel when creating a new note.
+    /// </summary>
+    public void CreateNewNote()
+    {
+        ApplyLoadedDocument(string.Empty, null);
+    }
+
+    /// <summary>
+    /// Confirms saving or discarding unsaved changes before replacing the document with a new note.
+    /// Returns true when the new note was created, or false when cancelled or saving failed.
+    /// Invoked by EditorViewModel.NewNoteCommand.
+    /// </summary>
+    public async Task<bool> CreateNewNoteWithConfirmationAsync(
+        Func<string, CancellationToken, Task<UnsavedChangesAction>>? prompter,
+        CancellationToken cancellationToken)
+    {
+        bool canProceed = await ConfirmUnsavedChangesAsync(prompter, cancellationToken);
+        if (!canProceed)
+            return false;
+
+        CreateNewNote();
+        return true;
+    }
+
+    /// <summary>
+    /// Confirms saving or discarding unsaved changes before leaving or closing the active document.
+    /// Returns true when the caller may proceed, or false when cancelled or saving failed.
+    /// Invoked by EditorDocumentCoordinator and EditorViewModel.
+    /// </summary>
+    public async Task<bool> ConfirmUnsavedChangesAsync(
+        Func<string, CancellationToken, Task<UnsavedChangesAction>>? prompter,
+        CancellationToken cancellationToken)
     {
         EditorState state = _getState();
-        if (state.FilePath is null)
-        {
-            await SaveFileAsAsync(cancellationToken);
-            return;
-        }
+        if (!state.IsDirty)
+            return true;
 
-        await WriteToPathAsync(state.FilePath, cancellationToken);
+        UnsavedChangesAction action = prompter is null
+            ? UnsavedChangesAction.Cancel
+            : await prompter(BuildDocumentDisplayName(state.FilePath), cancellationToken);
+
+        return await ResolveUnsavedChangesActionAsync(action, cancellationToken);
+    }
+
+    public async Task SaveFileAsync(CancellationToken cancellationToken)
+    {
+        await TrySaveFileAsync(cancellationToken);
     }
 
     public async Task SaveFileAsAsync(CancellationToken cancellationToken)
     {
-        string? path = await _dialogs.PickMarkdownFileToSaveAsync(SuggestFileName(), cancellationToken);
-
-        if (path is null)
-            return;
-
-        await WriteToPathAsync(path, cancellationToken, notifyDock: true);
+        await TrySaveFileAsAsync(cancellationToken);
     }
 
     public async Task ProcessAutoSaveAsync(CancellationToken cancellationToken)
@@ -119,7 +155,7 @@ public sealed class EditorDocumentCoordinator
         if (cancellationToken.IsCancellationRequested)
             return;
 
-        await WriteToPathAsync(state.FilePath, cancellationToken);
+        await TryWriteToPathAsync(state.FilePath, cancellationToken);
     }
 
     public async Task LoadInitialDocumentAsync(string? initialFilePath, CancellationToken cancellationToken)
@@ -199,7 +235,46 @@ public sealed class EditorDocumentCoordinator
         return isDirty ? fullPath + "*" : fullPath;
     }
 
-    private async Task WriteToPathAsync(string path, CancellationToken cancellationToken, bool notifyDock = false)
+    private async Task<bool> ResolveUnsavedChangesActionAsync(UnsavedChangesAction action, CancellationToken cancellationToken)
+    {
+        switch (action)
+        {
+            case UnsavedChangesAction.Discard:
+                return true;
+            case UnsavedChangesAction.Save:
+                bool saved = await TrySaveFileAsync(cancellationToken);
+                return saved && !_getState().IsDirty;
+            default:
+                return false;
+        }
+    }
+
+    private Task<bool> TrySaveFileAsync(CancellationToken cancellationToken)
+    {
+        EditorState state = _getState();
+        if (state.FilePath is null)
+            return TrySaveFileAsAsync(cancellationToken);
+
+        return TryWriteToPathAsync(state.FilePath, cancellationToken);
+    }
+
+    private async Task<bool> TrySaveFileAsAsync(CancellationToken cancellationToken)
+    {
+        string? path = await _dialogs.PickMarkdownFileToSaveAsync(SuggestFileName(), cancellationToken);
+
+        if (path is null)
+            return false;
+
+        return await TryWriteToPathAsync(path, cancellationToken, notifyDock: true);
+    }
+
+    private static string BuildDocumentDisplayName(string? path)
+    {
+        string name = path is null ? GlobalStrings.UntitledDocument : Path.GetFileName(path);
+        return string.IsNullOrEmpty(name) ? GlobalStrings.UntitledDocument : name;
+    }
+
+    private async Task<bool> TryWriteToPathAsync(string path, CancellationToken cancellationToken, bool notifyDock = false)
     {
         await _saveGate.WaitAsync(cancellationToken);
 
@@ -227,10 +302,13 @@ public sealed class EditorDocumentCoordinator
             {
                 await RunOnUiThread(() => _ = _filesDock.NotifyFileOpenedAsync(path));
             }
+
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await RunOnUiThread(() => _updateState(state => state with { ErrorMessage = exception.Message }));
+            return false;
         }
         finally
         {

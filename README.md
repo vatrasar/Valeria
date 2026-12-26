@@ -10,7 +10,7 @@
   <br />
 
   [![Platform](https://img.shields.io/badge/Platform-Cross--Platform-10B981?style=for-the-badge)](#-native-desktop-experience)
-  [![Performance](https://img.shields.io/badge/Performance-Lightning_Fast_%7E60MB_RAM-blue?style=for-the-badge&logo=speedtest&logoColor=white)](#-why-choose-valeria)
+  [![Performance](https://img.shields.io/badge/Performance-Native_%26_Lightweight-blue?style=for-the-badge&logo=speedtest&logoColor=white)](#-why-choose-valeria)
   [![Packaging](https://img.shields.io/badge/Package-.deb_Ready-A81D33?style=for-the-badge&logo=debian&logoColor=white)](#-installation)
   [![Privacy](https://img.shields.io/badge/Privacy-100%25_Offline_%26_Local-purple?style=for-the-badge)](#)
 
@@ -39,7 +39,7 @@ Most modern desktop note apps and Markdown editors (such as Obsidian, MarkText, 
 
 ### 🌟 Benefits You Will Notice:
 
-- 🪶 **Whisper-Light on Memory**: Idles at around **~60 MB of RAM** (compared to 400 MB to 1 GB in typical Electron-based apps). Keep it running all day without slowing down your computer.
+- 🪶 **Lower Memory Footprint**: Runs natively without an embedded browser engine (unlike typical Electron-based editors that load Chromium in the background), keeping memory usage noticeably lower during everyday writing.
 - ⚡ **Instant Launch**: Starts up in the blink of an eye (< 300 ms) so you can capture fleeting thoughts immediately.
 - 🔋 **Battery-Friendly**: Generates minimal CPU load while idle or typing, making it a great companion for laptops on the go.
 - 🎯 **Smooth, Latency-Free Typing**: Keystrokes register with zero lag. Even in documents with thousands of lines, typing stays fluid and responsive.
@@ -49,7 +49,7 @@ Most modern desktop note apps and Markdown editors (such as Obsidian, MarkText, 
 
 | What Matters to You | **Valeria** | Heavy Web-Based Editors (Obsidian, MarkText) |
 | :--- | :--- | :--- |
-| **Memory Usage** | **~50 – 80 MB** (Extremely light) | 400 – 900+ MB (Heavy) |
+| **Memory Usage** | **Lower** (No embedded browser engine; varies by document size) | 400 – 900+ MB (Heavy) |
 | **Startup Time** | **Instant** (< 0.3s) | 2 – 5 seconds |
 | **Battery & CPU Impact** | **Minimal** (Direct hardware rendering) | Noticeable (Chromium background processes) |
 | **Typing Responsiveness** | **Immediate**, zero frame drops | Can stutter on large documents |
@@ -76,6 +76,7 @@ Valeria is designed to feel right at home in your desktop environment:
 ## ✨ Key Features
 
 ### 📝 Dual-Pane Writing Flow
+- **Quick Scratch Notes**: Start a new note immediately (<kbd>Ctrl</kbd> + <kbd>N</kbd> or the New Note toolbar button) without creating a file on disk first. The source editor opens and focuses automatically so you can jot thoughts down right away. Auto-save stays paused until you choose a file location on your first manual save (<kbd>Ctrl</kbd> + <kbd>S</kbd>), after which auto-save resumes automatically. If the current note has unsaved changes, Valeria asks whether to save, discard, or cancel before clearing the editor or closing the window.
 - **Adjustable Splitter**: Drag the central divider to balance editor and preview widths, or collapse the preview completely with a single click or shortcut (<kbd>Ctrl</kbd> + <kbd>P</kbd>) for distraction-free writing.
 - **Live Styled Preview**: Headings, blockquotes, lists, strikethrough, and links format automatically as you type.
 - **Continuous Multi-Block Selection & Markdown Copy**: Freely drag and select text across multiple elements from top to bottom (spanning headings, paragraphs, and lists) in the rendered preview panel with edge auto-scrolling. Copying from the preview (<kbd>Ctrl</kbd> + <kbd>C</kbd> or right-click menu) copies the original Markdown code directly from your document, preserving headers, formatting, lists, and tables.
@@ -123,6 +124,7 @@ Valeria is designed to feel right at home in your desktop environment:
 
 | Shortcut | What It Does |
 | :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>N</kbd> | **New Note** (start a blank note without a file on disk) |
 | <kbd>Ctrl</kbd> + <kbd>O</kbd> | **Open File** from your computer |
 | <kbd>Ctrl</kbd> + <kbd>S</kbd> | **Save** current document |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | **Save As** to a new file |

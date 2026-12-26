@@ -13,6 +13,11 @@ public sealed class LocalizationTests
             new[]
             {
                 EditorStrings.OpenFile,
+                EditorStrings.NewNote,
+                EditorStrings.UnsavedChangesTitle,
+                EditorStrings.UnsavedChangesMessage,
+                EditorStrings.UnsavedChangesCloseMessage,
+                EditorStrings.DiscardChanges,
                 EditorStrings.SaveFile,
                 EditorStrings.SaveFileAs,
                 EditorStrings.TogglePreview,
