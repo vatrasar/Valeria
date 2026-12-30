@@ -196,6 +196,21 @@
   <data name="CollapseDock" xml:space="preserve">
     <value>Collapse dock</value>
   </data>
+  <data name="TocDockTitle" xml:space="preserve">
+    <value>Table of Contents</value>
+  </data>
+  <data name="ToggleTocDock" xml:space="preserve">
+    <value>Toggle table of contents</value>
+  </data>
+  <data name="NoHeadingsYet" xml:space="preserve">
+    <value>No headings found in this document.</value>
+  </data>
+  <data name="ExpandSection" xml:space="preserve">
+    <value>Expand section</value>
+  </data>
+  <data name="CollapseSection" xml:space="preserve">
+    <value>Collapse section</value>
+  </data>
   <data name="CopySkillName" xml:space="preserve">
     <value>Copy skill name</value>
   </data>

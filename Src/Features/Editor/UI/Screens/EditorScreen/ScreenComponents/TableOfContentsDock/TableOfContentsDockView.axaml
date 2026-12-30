@@ -1,0 +1,43 @@
+<rxui:ReactiveUserControl xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="http://reactiveui.net"
+                          xmlns:material="using:Material.Icons.Avalonia"
+                          xmlns:res="using:Valeria.Src.Features.Editor.Resources"
+                          xmlns:vm="using:Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.TableOfContentsDock"
+                          x:TypeArguments="vm:TableOfContentsDockViewModel"
+                          x:Class="Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.TableOfContentsDock.TableOfContentsDockView">
+
+  <rxui:ReactiveUserControl.Styles>
+    <StyleInclude Source="ComponentStyles/TableOfContentsDockStyles.axaml" />
+  </rxui:ReactiveUserControl.Styles>
+
+  <Border x:Name="TocDockRootBorder" Classes="tocDock collapsed">
+    <Grid RowDefinitions="Auto,*">
+      <Border Grid.Row="0" Classes="tocDockHeader">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <material:MaterialIcon Kind="TableOfContents" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" />
+            <TextBlock x:Name="TocDockTitleText" Classes="tocDockTitle" Text="{x:Static res:EditorStrings.TocDockTitle}" />
+          </StackPanel>
+
+          <Button Grid.Column="1" x:Name="CollapseTocDockButton"
+                  Classes="icon"
+                  ToolTip.Tip="{x:Static res:EditorStrings.CollapseDock}">
+            <material:MaterialIcon Kind="ChevronLeft" Width="16" Height="16" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <ScrollViewer Grid.Row="1" x:Name="TocScroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="TocContentStack" Spacing="0" Margin="0,6,0,16">
+          <TextBlock x:Name="EmptyTocHint"
+                     Classes="tocEmptyMessage"
+                     Text="{x:Static res:EditorStrings.NoHeadingsYet}"
+                     IsVisible="False" />
+
+          <StackPanel x:Name="TocItemsPanel" Spacing="0" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</rxui:ReactiveUserControl>

@@ -21,6 +21,7 @@ using ReactiveUI;
 using Splat;
 using Valeria.Src.Core.Domain.Enums;
 using Valeria.Src.Core.Markdown;
+using Valeria.Src.Features.Editor.Domain.Models;
 using Valeria.Src.Features.Editor.Domain.Services;
 using Valeria.Src.Features.Editor.Resources;
 using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.UnsavedChangesDialog;
@@ -43,6 +44,7 @@ namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 /// preview panel text search with Ctrl+F, match navigation with Enter/Shift+Enter/F3,
 /// case sensitivity toggle, live match highlighting with automatic scrolling,
 /// in-document anchor and table-of-contents jump navigation with pulse highlight and editor synchronization,
+/// collapsible left table-of-contents dock built from document headings with default-collapsed subsections,
 /// cross-block continuous preview text selection from top to bottom with Ctrl+C and context menu copying,
 /// YAML frontmatter header block syntax colorization,
 /// debounced background AutoSave, and navigation to application settings.
@@ -50,8 +52,8 @@ namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 /// (ItemsControl), PreviewScroller (ScrollViewer), PreviewSearchBar, PreviewSearchTextBox,
 /// SearchMatchCaseToggleButton, SearchMatchCountLabel, SearchPreviousButton,
 /// SearchNextButton, CloseSearchButton, PreviewContextMenu, PreviewCopyMenuItem, code language completion window, EditorToggleButton,
-/// SettingsButton, formatting toolbar, NewNoteButton, ToggleDockButton, FilesDockControl (FilesDockView),
-/// status bar.
+/// SettingsButton, formatting toolbar, NewNoteButton, ToggleDockButton, ToggleTocButton, FilesDockControl (FilesDockView),
+/// TocDockControl (TableOfContentsDockView), status bar.
 /// Navigate From: application startup, settings screen (back navigation).
 /// Navigate To: settings screen.
 /// </summary>
@@ -128,6 +130,7 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
         this.WhenActivated(disposables =>
         {
             FilesDockControl.ViewModel = ViewModel?.FilesDock;
+            TocDockControl.ViewModel = ViewModel?.TableOfContentsDock;
             ViewModel?.SetTopLevelProvider(() => TopLevel.GetTopLevel(this));
             ViewModel?.SetUnsavedChangesPrompter(PromptUnsavedChangesAsync);
             Disposable.Create(() => ViewModel?.SetUnsavedChangesPrompter(null)).DisposeWith(disposables);
@@ -338,11 +341,17 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
     {
         this.BindCommand(ViewModel, viewModel => viewModel.NewNoteCommand, view => view.NewNoteButton);
         this.BindCommand(ViewModel, viewModel => viewModel.FilesDock.ToggleDockExpansionCommand, view => view.ToggleDockButton);
+        this.BindCommand(ViewModel, viewModel => viewModel.TableOfContentsDock.ToggleDockExpansionCommand, view => view.ToggleTocButton);
         this.BindCommand(ViewModel, viewModel => viewModel.OpenFileCommand, view => view.OpenFileButton);
         this.BindCommand(ViewModel, viewModel => viewModel.SaveFileCommand, view => view.SaveFileButton);
         this.BindCommand(ViewModel, viewModel => viewModel.SaveFileAsCommand, view => view.SaveFileAsButton);
         this.BindCommand(ViewModel, viewModel => viewModel.ToggleEditorCommand, view => view.EditorToggleButton);
         this.BindCommand(ViewModel, viewModel => viewModel.NavigateToSettingsCommand, view => view.SettingsButton);
+
+        this.WhenAnyObservable(view => view.ViewModel!.TableOfContentsDock.HeadingSelected)
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(Observer.Create<TableOfContentsItem>(item => _anchorNavigator.NavigateToHeading(item)))
+            .DisposeWith(disposables);
 
         this.WhenAnyObservable(view => view.ViewModel!.NewNoteCommand)
             .ObserveOn(RxApp.MainThreadScheduler)

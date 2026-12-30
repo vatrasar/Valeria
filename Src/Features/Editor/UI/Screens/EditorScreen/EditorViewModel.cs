@@ -17,6 +17,7 @@ using Valeria.Src.Core.Services;
 using Valeria.Src.Features.Editor.Domain.Models;
 using Valeria.Src.Features.Editor.Domain.Services;
 using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.FilesDock;
+using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.TableOfContentsDock;
 using Valeria.Src.Features.Settings.UI.Screens.SettingsScreen;
 using Valeria.Src.Infrastructure.Services;
 
@@ -55,6 +56,8 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
 
     public FilesDockViewModel FilesDock { get; }
 
+    public TableOfContentsDockViewModel TableOfContentsDock { get; }
+
     public EditorPreviewCoordinator PreviewCoordinator => _previewCoordinator;
 
     public EditorViewModel(
@@ -86,6 +89,10 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
             filesDockService ?? new NullFilesDockService(),
             isDockExpanded: string.IsNullOrEmpty(initialFilePath));
 
+        TableOfContentsDock = new TableOfContentsDockViewModel(
+            isDockExpanded: false,
+            showSectionNumbers: settings.IsHeadingNumberingEnabled);
+
         _formatHandler = new EditorFormatHandler(
             () => State.MarkdownText,
             SetMarkdownText);
@@ -95,7 +102,8 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
             syntax,
             () => State,
             UpdateState,
-            _formatHandler.ToggleTask);
+            _formatHandler.ToggleTask,
+            items => TableOfContentsDock.SetItems(items));
 
         _documentCoordinator = new EditorDocumentCoordinator(
             files,
@@ -105,7 +113,20 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
             () => State,
             UpdateState,
             () => _previewCoordinator.ProcessPreviewAsync(CancellationToken.None),
-            imageLoader);
+            imageLoader,
+            () => TableOfContentsDock.ResetExpansion());
+
+        FilesDock.WhenAnyValue(dock => dock.State.IsDockExpanded)
+            .DistinctUntilChanged()
+            .Where(isExpanded => isExpanded)
+            .Subscribe(_ => TableOfContentsDock.SetDockExpanded(false))
+            .DisposeWith(Disposables);
+
+        TableOfContentsDock.WhenAnyValue(dock => dock.State.IsDockExpanded)
+            .DistinctUntilChanged()
+            .Where(isExpanded => isExpanded)
+            .Subscribe(_ => FilesDock.SetDockExpanded(false))
+            .DisposeWith(Disposables);
 
         FilesDock.FileSelected
             .Select(path => Observable.FromAsync(ct => _documentCoordinator.OpenFileFromPathAsync(path, ct)))
@@ -133,7 +154,11 @@ public partial class EditorViewModel : ViewModelBase<EditorState>, IRoutableView
 
         _settings.HeadingNumberingEnabledObservable
             .DistinctUntilChanged()
-            .Do(_ => _previewCoordinator.InvalidateContainers())
+            .Do(enabled =>
+            {
+                TableOfContentsDock.SetShowSectionNumbers(enabled);
+                _previewCoordinator.InvalidateContainers();
+            })
             .Select(_ => Observable.FromAsync(_previewCoordinator.ProcessPreviewAsync))
             .Switch()
             .Subscribe()

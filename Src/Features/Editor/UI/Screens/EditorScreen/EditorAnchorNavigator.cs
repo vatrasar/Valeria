@@ -55,9 +55,44 @@ public sealed class EditorAnchorNavigator
         return NavigateDirectAnchor(viewModel, target);
     }
 
+    /// <summary>
+    /// Navigates the preview scroller and source editor to the heading represented by a table of contents item.
+    /// Matches by exact source offset first so duplicate heading titles resolve to the intended section.
+    /// Returns true if a matching heading was found and navigation initiated; otherwise false.
+    /// </summary>
+    public bool NavigateToHeading(TableOfContentsItem item)
+    {
+        EditorViewModel? viewModel = _getViewModel();
+        if (viewModel is null)
+            return false;
+
+        string normalizedAnchor = HeadingAnchorHelper.NormalizeAnchor(item.AnchorId);
+        EditorPreviewCoordinator coordinator = viewModel.PreviewCoordinator;
+
+        if (coordinator.IsChunkedMode)
+            return NavigateChunkedHeading(coordinator, item.SourceSpan, normalizedAnchor);
+
+        return NavigateDirectHeading(viewModel, item.SourceSpan, normalizedAnchor);
+    }
+
     private bool NavigateChunkedAnchor(EditorPreviewCoordinator coordinator, string target)
     {
         (PreviewChunkContainer? container, HeadingBlock? heading, int containerIndex) = coordinator.FindHeadingByAnchor(target);
+        return NavigateFoundChunkHeading(coordinator, container, heading, containerIndex);
+    }
+
+    private bool NavigateChunkedHeading(EditorPreviewCoordinator coordinator, BlockSourceSpan sourceSpan, string target)
+    {
+        (PreviewChunkContainer? container, HeadingBlock? heading, int containerIndex) = coordinator.FindHeadingBySpan(sourceSpan, target);
+        return NavigateFoundChunkHeading(coordinator, container, heading, containerIndex);
+    }
+
+    private bool NavigateFoundChunkHeading(
+        EditorPreviewCoordinator coordinator,
+        PreviewChunkContainer? container,
+        HeadingBlock? heading,
+        int containerIndex)
+    {
         if (container is null || heading is null)
             return false;
 
@@ -84,6 +119,20 @@ public sealed class EditorAnchorNavigator
         IReadOnlyList<Control> blocks = viewModel.State.PreviewBlocks;
         Control? headingControl = FindHeadingControlInDirectBlocks(blocks, target, out BlockSourceSpan span);
 
+        return ApplyDirectNavigation(viewModel, headingControl, span);
+    }
+
+    private bool NavigateDirectHeading(EditorViewModel viewModel, BlockSourceSpan sourceSpan, string target)
+    {
+        IReadOnlyList<Control> blocks = viewModel.State.PreviewBlocks;
+        Control? headingControl = FindHeadingControlBySpan(blocks, sourceSpan, out BlockSourceSpan span)
+            ?? FindHeadingControlInDirectBlocks(blocks, target, out span);
+
+        return ApplyDirectNavigation(viewModel, headingControl, span);
+    }
+
+    private bool ApplyDirectNavigation(EditorViewModel viewModel, Control? headingControl, BlockSourceSpan span)
+    {
         if (headingControl is null)
             return false;
 
@@ -173,6 +222,9 @@ public sealed class EditorAnchorNavigator
         if (control.Tag is BlockSourceSpan span && !span.IsEmpty && !heading.SourceSpan.IsEmpty && span.StartOffset == heading.SourceSpan.StartOffset)
             return control;
 
+        if (control is Border border && border.Child is Control borderChild)
+            return MatchHeadingControl(borderChild, heading);
+
         if (control is ContentControl contentControl && contentControl.Content is Control contentChild)
             return MatchHeadingControl(contentChild, heading);
 
@@ -189,21 +241,104 @@ public sealed class EditorAnchorNavigator
         return null;
     }
 
+    private static Control? FindHeadingControlBySpan(
+        IReadOnlyList<Control> blocks,
+        BlockSourceSpan sourceSpan,
+        out BlockSourceSpan matchedSpan)
+    {
+        matchedSpan = BlockSourceSpan.Empty;
+        if (sourceSpan.IsEmpty)
+            return null;
+
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            Control? match = MatchControlByStartOffset(blocks[i], sourceSpan.StartOffset);
+            if (match is not null)
+            {
+                matchedSpan = match.Tag is BlockSourceSpan span ? span : sourceSpan;
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    private static Control? MatchControlByStartOffset(Control control, int startOffset)
+    {
+        if (control.Tag is BlockSourceSpan span && !span.IsEmpty && span.StartOffset == startOffset)
+            return control;
+
+        if (control is Border border && border.Child is Control borderChild)
+            return MatchControlByStartOffset(borderChild, startOffset);
+
+        if (control is ContentControl contentControl && contentControl.Content is Control contentChild)
+            return MatchControlByStartOffset(contentChild, startOffset);
+
+        if (control is Panel panel)
+            return MatchChildByStartOffset(panel, startOffset);
+
+        return null;
+    }
+
+    private static Control? MatchChildByStartOffset(Panel panel, int startOffset)
+    {
+        foreach (Control child in panel.Children)
+        {
+            Control? nested = MatchControlByStartOffset(child, startOffset);
+            if (nested is not null)
+                return nested;
+        }
+
+        return null;
+    }
+
     private static Control? FindHeadingControlInDirectBlocks(
         IReadOnlyList<Control> blocks,
         string target,
         out BlockSourceSpan span)
     {
         span = BlockSourceSpan.Empty;
+        if (string.IsNullOrEmpty(target))
+            return null;
 
         foreach (Control block in blocks)
         {
-            string? anchorId = MarkdownLink.GetAnchorId(block);
-            if (!string.IsNullOrEmpty(anchorId) && MatchesAnchorId(anchorId, target))
+            Control? match = MatchControlByAnchor(block, target);
+            if (match is not null)
             {
-                span = block.Tag is BlockSourceSpan directSpan ? directSpan : BlockSourceSpan.Empty;
-                return block;
+                span = match.Tag is BlockSourceSpan directSpan ? directSpan : BlockSourceSpan.Empty;
+                return match;
             }
+        }
+
+        return null;
+    }
+
+    private static Control? MatchControlByAnchor(Control control, string target)
+    {
+        string? anchorId = MarkdownLink.GetAnchorId(control);
+        if (!string.IsNullOrEmpty(anchorId) && MatchesAnchorId(anchorId, target))
+            return control;
+
+        if (control is Border border && border.Child is Control borderChild)
+            return MatchControlByAnchor(borderChild, target);
+
+        if (control is ContentControl contentControl && contentControl.Content is Control contentChild)
+            return MatchControlByAnchor(contentChild, target);
+
+        if (control is Panel panel)
+            return MatchChildByAnchor(panel, target);
+
+        return null;
+    }
+
+    private static Control? MatchChildByAnchor(Panel panel, string target)
+    {
+        foreach (Control child in panel.Children)
+        {
+            Control? nested = MatchControlByAnchor(child, target);
+            if (nested is not null)
+                return nested;
         }
 
         return null;

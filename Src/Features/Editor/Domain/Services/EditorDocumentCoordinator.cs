@@ -27,6 +27,7 @@ public sealed class EditorDocumentCoordinator
     private readonly Action<Func<EditorState, EditorState>> _updateState;
     private readonly Func<Task> _triggerPreview;
     private readonly IMarkdownImageLoader? _imageLoader;
+    private readonly Action? _onDocumentLoaded;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private string _savedSnapshot = string.Empty;
 
@@ -40,7 +41,8 @@ public sealed class EditorDocumentCoordinator
         Func<EditorState> getState,
         Action<Func<EditorState, EditorState>> updateState,
         Func<Task> triggerPreview,
-        IMarkdownImageLoader? imageLoader = null)
+        IMarkdownImageLoader? imageLoader = null,
+        Action? onDocumentLoaded = null)
     {
         _files = files;
         _dialogs = dialogs;
@@ -50,6 +52,7 @@ public sealed class EditorDocumentCoordinator
         _updateState = updateState;
         _triggerPreview = triggerPreview;
         _imageLoader = imageLoader;
+        _onDocumentLoaded = onDocumentLoaded;
     }
 
     public async Task OpenFileAsync(CancellationToken cancellationToken)
@@ -199,6 +202,7 @@ public sealed class EditorDocumentCoordinator
         });
 
         _ = _filesDock.NotifyFileOpenedAsync(path);
+        _onDocumentLoaded?.Invoke();
         _ = _triggerPreview();
     }
 

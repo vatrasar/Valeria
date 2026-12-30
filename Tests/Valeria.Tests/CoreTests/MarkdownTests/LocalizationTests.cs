@@ -50,7 +50,12 @@ public sealed class LocalizationTests
                 EditorStrings.Copied,
                 EditorStrings.SkillMetadata,
                 EditorStrings.Metadata,
-                EditorStrings.AdditionalProperties
+                EditorStrings.AdditionalProperties,
+                EditorStrings.TocDockTitle,
+                EditorStrings.ToggleTocDock,
+                EditorStrings.NoHeadingsYet,
+                EditorStrings.ExpandSection,
+                EditorStrings.CollapseSection
             },
             value => Assert.False(string.IsNullOrWhiteSpace(value)));
     }

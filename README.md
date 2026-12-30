@@ -16,7 +16,7 @@
 
   <br />
 
-  [Why Valeria?](#-why-choose-valeria) • [Key Features](#-key-features) • [Files Dock](#️-expandable-files-dock-favorites--recent-files) • [Desktop Experience](#-native-desktop-experience) • [Shortcuts](#-handy-keyboard-shortcuts) • [Installation](#-installation) • [Customization](#-customization)
+  [Why Valeria?](#-why-choose-valeria) • [Key Features](#-key-features) • [Files Dock](#️-expandable-files-dock-favorites--recent-files) • [Table of Contents](#-table-of-contents-dock) • [Desktop Experience](#-native-desktop-experience) • [Shortcuts](#-handy-keyboard-shortcuts) • [Installation](#-installation) • [Customization](#-customization)
 
 </div>
 
@@ -88,6 +88,13 @@ Valeria is designed to feel right at home in your desktop environment:
 - **Pinned Summit Card**: In Favorites view, the single most recently opened non-favorite document is pinned at the top for instant switching or 1-click addition to your favorites.
 - **24-Hour Recent History**: Switch dock mode to browse all documents opened within the last 24 hours, with automatic cleanup of older records.
 - **Smart Dock State**: Starts open by default on fresh application launch with the welcome guide, and automatically stays collapsed when launching with a specific file from the terminal or file manager.
+
+### 📑 Table of Contents Dock
+- **Sliding Outline Panel**: Open or close the Table of Contents dock from the toolbar button next to the Files dock. Opening one left dock automatically collapses the other to keep your workspace clean.
+- **Automatic Heading Hierarchy**: Builds a nested outline directly from your document's Markdown headings (`#` through `######`) and updates automatically as you edit.
+- **Top-Level Expanded by Default**: Top-level headings start expanded so their direct children are immediately visible (whether there is a single title heading or multiple equal top-level headings), while deeper subsections remain collapsed. Click the chevron arrow beside any heading to expand or collapse its subsections.
+- **One-Click Section Navigation**: Click any chapter or subsection title to jump directly to that heading in the preview (with a pulse highlight) and keep the source editor synced when open.
+- **Optional Section Numbers**: Automatically reflects your heading numbering preference in the outline.
 
 ### 🔍 Find in Preview
 - **Instant Search**: Press <kbd>Ctrl</kbd> + <kbd>F</kbd> to search directly within your rendered document.

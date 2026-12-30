@@ -150,6 +150,16 @@ public static class EditorStrings
     public static string ToggleDock => ResourceManager.GetString("ToggleDock", _resourceCulture)!;
 
     public static string CollapseDock => ResourceManager.GetString("CollapseDock", _resourceCulture)!;
+
+    public static string TocDockTitle => ResourceManager.GetString("TocDockTitle", _resourceCulture)!;
+
+    public static string ToggleTocDock => ResourceManager.GetString("ToggleTocDock", _resourceCulture)!;
+
+    public static string NoHeadingsYet => ResourceManager.GetString("NoHeadingsYet", _resourceCulture)!;
+
+    public static string ExpandSection => ResourceManager.GetString("ExpandSection", _resourceCulture)!;
+
+    public static string CollapseSection => ResourceManager.GetString("CollapseSection", _resourceCulture)!;
  
     public static string CopySkillName => ResourceManager.GetString("CopySkillName", _resourceCulture)!;
 

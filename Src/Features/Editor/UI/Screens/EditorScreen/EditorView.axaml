@@ -5,6 +5,7 @@
                           xmlns:material="using:Material.Icons.Avalonia"
                           xmlns:res="using:Valeria.Src.Features.Editor.Resources"
                           xmlns:dock="using:Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.FilesDock"
+                          xmlns:toc="using:Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.TableOfContentsDock"
                           xmlns:vm="using:Valeria.Src.Features.Editor.UI.Screens.EditorScreen"
                           x:TypeArguments="vm:EditorViewModel"
                           x:Class="Valeria.Src.Features.Editor.UI.Screens.EditorScreen.EditorView">
@@ -18,6 +19,9 @@
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
         <Button x:Name="ToggleDockButton" Classes="icon" ToolTip.Tip="{x:Static res:EditorStrings.ToggleDock}">
           <material:MaterialIcon Kind="Star" Width="18" Height="18" />
+        </Button>
+        <Button x:Name="ToggleTocButton" Classes="icon" ToolTip.Tip="{x:Static res:EditorStrings.ToggleTocDock}">
+          <material:MaterialIcon Kind="TableOfContents" Width="18" Height="18" />
         </Button>
         <Border Classes="toolbarSeparator" />
         <Button x:Name="NewNoteButton" Classes="icon" ToolTip.Tip="{x:Static res:EditorStrings.NewNote}">
@@ -86,12 +90,14 @@
     <Grid Grid.Row="1" x:Name="MainContentGrid">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
       <dock:FilesDockView Grid.Column="0" x:Name="FilesDockControl" />
+      <toc:TableOfContentsDockView Grid.Column="1" x:Name="TocDockControl" />
 
-      <Grid Grid.Column="1" x:Name="SplitGrid">
+      <Grid Grid.Column="2" x:Name="SplitGrid">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" MinWidth="250" />
           <ColumnDefinition Width="Auto" />

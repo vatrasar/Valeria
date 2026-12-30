@@ -101,6 +101,18 @@ public partial class FilesDockViewModel : ViewModelBase<FilesDockState>
         });
     }
 
+    /// <summary>
+    /// Explicitly opens or collapses the files dock panel.
+    /// Invoked by EditorViewModel when coordinating mutually exclusive left docks.
+    /// </summary>
+    public void SetDockExpanded(bool isExpanded)
+    {
+        if (State.IsDockExpanded == isExpanded)
+            return;
+
+        UpdateState(state => state with { IsDockExpanded = isExpanded });
+    }
+
     [ReactiveCommand]
     private void ToggleDockExpansion()
     {

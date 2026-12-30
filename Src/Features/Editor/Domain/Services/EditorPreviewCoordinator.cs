@@ -23,6 +23,7 @@ public sealed class EditorPreviewCoordinator
     private readonly Func<EditorState> _getState;
     private readonly Action<Func<EditorState, EditorState>> _updateState;
     private readonly Action<int, bool> _onTaskToggled;
+    private readonly Action<ImmutableList<TableOfContentsItem>>? _onTocUpdated;
     private readonly List<PreviewChunkContainer> _chunkContainers = [];
     private PreviewLayoutMetrics _metrics = PreviewLayoutMetrics.CreateDefault();
     private string? _activeBaseDirectory;
@@ -37,13 +38,15 @@ public sealed class EditorPreviewCoordinator
         ICodeSyntaxService syntax,
         Func<EditorState> getState,
         Action<Func<EditorState, EditorState>> updateState,
-        Action<int, bool> onTaskToggled)
+        Action<int, bool> onTaskToggled,
+        Action<ImmutableList<TableOfContentsItem>>? onTocUpdated = null)
     {
         _previewBuilder = previewBuilder;
         _syntax = syntax;
         _getState = getState;
         _updateState = updateState;
         _onTaskToggled = onTaskToggled;
+        _onTocUpdated = onTocUpdated;
 
         if (Dispatcher.UIThread.CheckAccess())
             _metrics = ThemeResources.Resolve().CreateMetrics();
@@ -90,19 +93,95 @@ public sealed class EditorPreviewCoordinator
         return (null, null, -1);
     }
 
+    /// <summary>
+    /// Searches virtualized chunk containers to find the heading matching the exact source span, falling back to anchor matching.
+    /// Used by EditorAnchorNavigator to resolve table of contents jump targets.
+    /// </summary>
+    public (PreviewChunkContainer? Container, HeadingBlock? Heading, int ContainerIndex) FindHeadingBySpan(
+        BlockSourceSpan targetSpan,
+        string? anchorId)
+    {
+        if (!targetSpan.IsEmpty)
+        {
+            for (int i = 0; i < _chunkContainers.Count; i++)
+            {
+                PreviewChunkContainer container = _chunkContainers[i];
+                HeadingBlock? matched = FindHeadingByOffsetInBlocks(container.Chunk.Blocks, targetSpan.StartOffset);
+                if (matched is not null)
+                    return (container, matched, i);
+            }
+        }
+
+        return string.IsNullOrEmpty(anchorId) ? (null, null, -1) : FindHeadingByAnchor(anchorId);
+    }
+
+    private static HeadingBlock? FindHeadingByOffsetInBlocks(IEnumerable<MarkdownBlock> blocks, int startOffset)
+    {
+        foreach (MarkdownBlock block in blocks)
+        {
+            HeadingBlock? matched = MatchHeadingOffset(block, startOffset);
+            if (matched is not null)
+                return matched;
+        }
+
+        return null;
+    }
+
+    private static HeadingBlock? MatchHeadingOffset(MarkdownBlock block, int startOffset)
+    {
+        return block switch
+        {
+            HeadingBlock heading when !heading.SourceSpan.IsEmpty && heading.SourceSpan.StartOffset == startOffset => heading,
+            QuoteBlock quote => FindHeadingByOffsetInBlocks(quote.Blocks, startOffset),
+            BulletListBlock bullet => FindHeadingByOffsetInListItems(bullet.Items, startOffset),
+            OrderedListBlock ordered => FindHeadingByOffsetInListItems(ordered.Items, startOffset),
+            _ => null
+        };
+    }
+
+    private static HeadingBlock? FindHeadingByOffsetInListItems(ImmutableList<ListItemBlock> items, int startOffset)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            HeadingBlock? matched = FindHeadingByOffsetInBlocks(items[i].Blocks, startOffset);
+            if (matched is not null)
+                return matched;
+        }
+
+        return null;
+    }
+
     private static HeadingBlock? FindHeadingInBlocks(IEnumerable<MarkdownBlock> blocks, string normalizedTarget)
     {
         foreach (MarkdownBlock block in blocks)
         {
-            if (block is HeadingBlock heading && HeadingAnchorHelper.IsMatch(heading, normalizedTarget))
-                return heading;
+            HeadingBlock? matched = MatchHeadingAnchor(block, normalizedTarget);
+            if (matched is not null)
+                return matched;
+        }
 
-            if (block is QuoteBlock quote)
-            {
-                HeadingBlock? nested = FindHeadingInBlocks(quote.Blocks, normalizedTarget);
-                if (nested is not null)
-                    return nested;
-            }
+        return null;
+    }
+
+    private static HeadingBlock? MatchHeadingAnchor(MarkdownBlock block, string normalizedTarget)
+    {
+        return block switch
+        {
+            HeadingBlock heading when HeadingAnchorHelper.IsMatch(heading, normalizedTarget) => heading,
+            QuoteBlock quote => FindHeadingInBlocks(quote.Blocks, normalizedTarget),
+            BulletListBlock bullet => FindHeadingAnchorInListItems(bullet.Items, normalizedTarget),
+            OrderedListBlock ordered => FindHeadingAnchorInListItems(ordered.Items, normalizedTarget),
+            _ => null
+        };
+    }
+
+    private static HeadingBlock? FindHeadingAnchorInListItems(ImmutableList<ListItemBlock> items, string normalizedTarget)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            HeadingBlock? matched = FindHeadingInBlocks(items[i].Blocks, normalizedTarget);
+            if (matched is not null)
+                return matched;
         }
 
         return null;
@@ -129,12 +208,26 @@ public sealed class EditorPreviewCoordinator
             int version = Interlocked.Increment(ref _previewVersion);
             string snapshot = _getState().MarkdownText;
 
-            ImmutableList<MarkdownChunk> chunks = await Task.Run(
-                () => MarkdownParallelParser.ParseDocument(snapshot, _metrics, cancellationToken),
+            (ImmutableList<MarkdownChunk> chunks, ImmutableList<TableOfContentsItem> tocItems) = await Task.Run(
+                () =>
+                {
+                    ImmutableList<MarkdownChunk> parsed = MarkdownParallelParser.ParseDocument(snapshot, _metrics, cancellationToken);
+                    ImmutableList<TableOfContentsItem> toc = _onTocUpdated is null
+                        ? ImmutableList<TableOfContentsItem>.Empty
+                        : TableOfContentsBuilder.BuildFromChunks(parsed);
+                    return (parsed, toc);
+                },
                 cancellationToken).ConfigureAwait(false);
 
             if (IsStale(cancellationToken, version))
                 return;
+
+            if (_onTocUpdated is not null)
+                await RunOnUiThreadAsync(() =>
+                {
+                    if (!IsStale(cancellationToken, version))
+                        _onTocUpdated(tocItems);
+                });
 
             string? filePath = _getState().FilePath;
             if (filePath != _activeFilePath)
