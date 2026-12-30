@@ -290,6 +290,10 @@ public sealed class EditorDocumentCoordinator
 
             bool isStillDirty = !string.Equals(_getState().MarkdownText, contentToSave, StringComparison.Ordinal);
 
+            string? previousDirectory = ResolveDirectory(_getState().FilePath);
+            string? nextDirectory = ResolveDirectory(path);
+            bool directoryChanged = !string.Equals(previousDirectory, nextDirectory, StringComparison.Ordinal);
+
             await RunOnUiThread(() =>
             {
                 _updateState(state => state with
@@ -306,6 +310,9 @@ public sealed class EditorDocumentCoordinator
             {
                 await RunOnUiThread(() => _ = _filesDock.NotifyFileOpenedAsync(path));
             }
+
+            if (directoryChanged)
+                _ = _triggerPreview();
 
             return true;
         }
@@ -327,6 +334,21 @@ public sealed class EditorDocumentCoordinator
             return Path.GetFileName(currentPath);
 
         return "untitled.md";
+    }
+
+    private static string? ResolveDirectory(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+
+        try
+        {
+            return Path.GetDirectoryName(Path.GetFullPath(path));
+        }
+        catch (Exception)
+        {
+            return Path.GetDirectoryName(path);
+        }
     }
 
     private static async Task RunOnUiThread(Action action)

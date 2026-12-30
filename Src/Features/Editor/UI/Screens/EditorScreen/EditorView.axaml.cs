@@ -24,6 +24,7 @@ using Valeria.Src.Core.Markdown;
 using Valeria.Src.Features.Editor.Domain.Models;
 using Valeria.Src.Features.Editor.Domain.Services;
 using Valeria.Src.Features.Editor.Resources;
+using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.ImageLightbox;
 using Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.UnsavedChangesDialog;
 
 namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
@@ -46,6 +47,7 @@ namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 /// in-document anchor and table-of-contents jump navigation with pulse highlight and editor synchronization,
 /// collapsible left table-of-contents dock built from document headings with default-collapsed subsections,
 /// cross-block continuous preview text selection from top to bottom with Ctrl+C and context menu copying,
+/// click-to-enlarge preview image viewer overlay with zooming (wheel, buttons, double-click, +/-/0/1) and panning (drag, arrow keys),
 /// YAML frontmatter header block syntax colorization,
 /// debounced background AutoSave, and navigation to application settings.
 /// Key UI elements: SourceEditor (AvaloniaEdit), PreviewBlocksControl
@@ -53,7 +55,7 @@ namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 /// SearchMatchCaseToggleButton, SearchMatchCountLabel, SearchPreviousButton,
 /// SearchNextButton, CloseSearchButton, PreviewContextMenu, PreviewCopyMenuItem, code language completion window, EditorToggleButton,
 /// SettingsButton, formatting toolbar, NewNoteButton, ToggleDockButton, ToggleTocButton, FilesDockControl (FilesDockView),
-/// TocDockControl (TableOfContentsDockView), status bar.
+/// TocDockControl (TableOfContentsDockView), ImageLightboxControl (ImageLightboxView), status bar.
 /// Navigate From: application startup, settings screen (back navigation).
 /// Navigate To: settings screen.
 /// </summary>
@@ -70,6 +72,7 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
     private readonly EditorScrollSyncController _scrollSyncController;
     private readonly PreviewSelectionController _previewSelectionController;
     private readonly EditorAnchorNavigator _anchorNavigator;
+    private readonly ImageLightboxViewModel _imageLightboxViewModel = new();
     private bool _syncingEditor;
 
     internal PreviewSelectionController PreviewSelection => _previewSelectionController;
@@ -114,7 +117,8 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
             () => ViewModel,
             _searchController,
             ApplyInlineWrap,
-            _previewSelectionController);
+            _previewSelectionController,
+            HandleLightboxKeyDown);
 
         _textEditController = new EditorTextEditController(
             SourceEditor,
@@ -131,6 +135,7 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
         {
             FilesDockControl.ViewModel = ViewModel?.FilesDock;
             TocDockControl.ViewModel = ViewModel?.TableOfContentsDock;
+            ImageLightboxControl.ViewModel = _imageLightboxViewModel;
             ViewModel?.SetTopLevelProvider(() => TopLevel.GetTopLevel(this));
             ViewModel?.SetUnsavedChangesPrompter(PromptUnsavedChangesAsync);
             Disposable.Create(() => ViewModel?.SetUnsavedChangesPrompter(null)).DisposeWith(disposables);
@@ -149,6 +154,9 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
 
             AddHandler(MarkdownLinkHandler.AnchorNavigationEvent, OnAnchorNavigated);
             Disposable.Create(() => RemoveHandler(MarkdownLinkHandler.AnchorNavigationEvent, OnAnchorNavigated)).DisposeWith(disposables);
+
+            AddHandler(MarkdownImageInteraction.ImagePreviewRequestedEvent, OnImagePreviewRequested);
+            Disposable.Create(() => RemoveHandler(MarkdownImageInteraction.ImagePreviewRequestedEvent, OnImagePreviewRequested)).DisposeWith(disposables);
 
             ConfigureSourceEditor(disposables);
             BindPreview(disposables);
@@ -189,6 +197,21 @@ public partial class EditorView : ReactiveUserControl<EditorViewModel>
     {
         _anchorNavigator.NavigateToAnchor(args.Anchor);
         args.Handled = true;
+    }
+
+    private void OnImagePreviewRequested(object? sender, ImagePreviewRequestedEventArgs args)
+    {
+        ImageLightboxControl.OpenImage(args.Bitmap, args.Title, args.Url);
+        args.Handled = true;
+    }
+
+    private bool HandleLightboxKeyDown(KeyEventArgs keyEvent)
+    {
+        if (!_imageLightboxViewModel.State.IsOpen)
+            return false;
+
+        ImageLightboxControl.HandleKeyDown(keyEvent);
+        return true;
     }
 
     protected override void OnKeyDown(KeyEventArgs keyEvent)

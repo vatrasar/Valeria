@@ -116,7 +116,8 @@ Valeria is designed to feel right at home in your desktop environment:
 - **Language Picker**: Typing code fences automatically suggests matching programming languages.
 
 ### 🖼️ Seamless Media & Tables
-- **Images Built-in**: Supports web images (`https://`), local images from your hard drive, and embedded data images with intelligent caching for smooth scrolling.
+- **Images Built-in**: Supports web images (`https://`), local images from your hard drive (relative paths, absolute paths, `file://` URIs, `~/` home paths, encoded spaces, Unicode names, and URLs with `#fragment` or `?query`), and embedded data images with smart caching so newly added or fixed local images load automatically.
+- **Interactive Image Viewer**: Click any loaded image in the preview to open it enlarged inside the window — small images automatically scale up for comfortable viewing. Zoom smoothly around the cursor with the mouse wheel, toolbar buttons, double-click, or keyboard shortcuts (<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd> fit / <kbd>1</kbd> actual size 1:1), pan by dragging with the mouse or arrow keys when zoomed in, and close with <kbd>Esc</kbd>, the close button, or clicking outside the image.
 - **Clean Tables**: Formatted tables with aligned columns, distinct header rows, and alternating row styling.
 - **Interactive Checklists**: Full support for task lists (`- [x]` and `- [ ]`).
 - **Clickable Links & Anchor Navigation**: External hyperlinks open directly in your default web browser, while table-of-contents and in-document anchor links (`#section`) instantly jump to the corresponding heading with an animated pulse highlight, keeping your editor and preview in perfect sync.

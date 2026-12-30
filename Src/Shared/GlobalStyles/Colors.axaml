@@ -43,6 +43,8 @@
   <Color x:Key="SearchHighlightTextColor">#FFE885</Color>
   <Color x:Key="SearchActiveHighlightColor">#9E5600</Color>
   <Color x:Key="SearchActiveHighlightTextColor">#FFFFFF</Color>
+  <Color x:Key="LightboxBackdropColor">#E00E0E0E</Color>
+  <Color x:Key="LightboxToolbarBackgroundColor">#EB252526</Color>
 
   <SolidColorBrush x:Key="PageBackgroundBrush" Color="{StaticResource PageBackgroundColor}" />
   <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="{StaticResource ChromeBackgroundColor}" />
@@ -88,4 +90,6 @@
   <SolidColorBrush x:Key="SearchHighlightTextBrush" Color="{StaticResource SearchHighlightTextColor}" />
   <SolidColorBrush x:Key="SearchActiveHighlightBrush" Color="{StaticResource SearchActiveHighlightColor}" />
   <SolidColorBrush x:Key="SearchActiveHighlightTextBrush" Color="{StaticResource SearchActiveHighlightTextColor}" />
+  <SolidColorBrush x:Key="LightboxBackdropBrush" Color="{StaticResource LightboxBackdropColor}" />
+  <SolidColorBrush x:Key="LightboxToolbarBackgroundBrush" Color="{StaticResource LightboxToolbarBackgroundColor}" />
 </ResourceDictionary>

@@ -20,6 +20,7 @@ public sealed class EditorShortcutController
     private readonly EditorSearchController _searchController;
     private readonly Action<string, string> _applyInlineWrap;
     private readonly PreviewSelectionController? _selectionController;
+    private readonly Func<KeyEventArgs, bool>? _handleOverlayKeyDown;
 
     public EditorShortcutController(
         Control view,
@@ -28,7 +29,8 @@ public sealed class EditorShortcutController
         Func<EditorViewModel?> getViewModel,
         EditorSearchController searchController,
         Action<string, string> applyInlineWrap,
-        PreviewSelectionController? selectionController = null)
+        PreviewSelectionController? selectionController = null,
+        Func<KeyEventArgs, bool>? handleOverlayKeyDown = null)
     {
         _view = view;
         _sourceEditor = sourceEditor;
@@ -37,6 +39,7 @@ public sealed class EditorShortcutController
         _searchController = searchController;
         _applyInlineWrap = applyInlineWrap;
         _selectionController = selectionController;
+        _handleOverlayKeyDown = handleOverlayKeyDown;
     }
 
     public void Attach(CompositeDisposable disposables)
@@ -63,8 +66,14 @@ public sealed class EditorShortcutController
 
     public void ProcessShortcutKeyEvent(KeyEventArgs keyEvent)
     {
+        if (keyEvent.Handled)
+            return;
+
+        if (_handleOverlayKeyDown?.Invoke(keyEvent) == true)
+            return;
+
         EditorViewModel? viewModel = _getViewModel();
-        if (keyEvent.Handled || viewModel is null)
+        if (viewModel is null)
             return;
 
         bool control = keyEvent.KeyModifiers.HasFlag(KeyModifiers.Control);

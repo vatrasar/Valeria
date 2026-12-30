@@ -236,7 +236,7 @@ public sealed class EditorPreviewCoordinator
                 _chunkContainers.Clear();
             }
 
-            _activeBaseDirectory = string.IsNullOrEmpty(filePath) ? null : Path.GetDirectoryName(filePath);
+            _activeBaseDirectory = ResolveBaseDirectory(filePath);
 
             if (chunks.Count <= 1)
             {
@@ -545,5 +545,20 @@ public sealed class EditorPreviewCoordinator
     private bool IsStale(CancellationToken cancellationToken, int version)
     {
         return cancellationToken.IsCancellationRequested || version != _previewVersion;
+    }
+
+    private static string? ResolveBaseDirectory(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return null;
+
+        try
+        {
+            return Path.GetDirectoryName(Path.GetFullPath(filePath));
+        }
+        catch (Exception)
+        {
+            return Path.GetDirectoryName(filePath);
+        }
     }
 }

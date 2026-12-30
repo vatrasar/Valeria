@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Valeria.Src.Core.Markdown;
+using Valeria.Src.Features.Editor.Domain.Services;
 
 namespace Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 
@@ -105,7 +106,7 @@ public static class EditorSyncResolver
             if (current is Button or CheckBox or TextBox or ToggleButton or ScrollBar or Thumb or Track)
                 return true;
 
-            if (current is Control control && control.Name == "PART_ScrollBarsSeparator")
+            if (current is Control control && (control.Name == "PART_ScrollBarsSeparator" || MarkdownImageInteraction.GetIsInteractiveImage(control)))
                 return true;
 
             current = current.GetVisualParent() ?? (current as Control)?.Parent as Visual;

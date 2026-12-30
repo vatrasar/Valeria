@@ -226,4 +226,22 @@
   <data name="AdditionalProperties" xml:space="preserve">
     <value>Additional properties</value>
   </data>
+  <data name="ImageZoomIn" xml:space="preserve">
+    <value>Zoom in (+)</value>
+  </data>
+  <data name="ImageZoomOut" xml:space="preserve">
+    <value>Zoom out (-)</value>
+  </data>
+  <data name="ImageFitToScreen" xml:space="preserve">
+    <value>Fit to screen (0)</value>
+  </data>
+  <data name="ImageActualSize" xml:space="preserve">
+    <value>Actual size 1:1 (1)</value>
+  </data>
+  <data name="ImageCloseViewer" xml:space="preserve">
+    <value>Close (Escape)</value>
+  </data>
+  <data name="ImageZoomHint" xml:space="preserve">
+    <value>Scroll to zoom · Drag to pan</value>
+  </data>
 </root>

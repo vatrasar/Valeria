@@ -1,0 +1,68 @@
+<rxui:ReactiveUserControl xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="http://reactiveui.net"
+                          xmlns:material="using:Material.Icons.Avalonia"
+                          xmlns:res="using:Valeria.Src.Features.Editor.Resources"
+                          xmlns:vm="using:Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.ImageLightbox"
+                          x:TypeArguments="vm:ImageLightboxViewModel"
+                          x:Class="Valeria.Src.Features.Editor.UI.Screens.EditorScreen.ScreenComponents.ImageLightbox.ImageLightboxView">
+  <rxui:ReactiveUserControl.Styles>
+    <StyleInclude Source="ComponentStyles/ImageLightboxStyles.axaml" />
+  </rxui:ReactiveUserControl.Styles>
+
+  <Grid x:Name="LightboxRootGrid" Classes="lightboxRoot" RowDefinitions="Auto,*" IsVisible="False">
+    <Border x:Name="LightboxBackdrop" Grid.RowSpan="2" Classes="lightboxBackdrop" />
+
+    <Canvas x:Name="LightboxCanvas"
+            Grid.Row="1"
+            Classes="lightboxCanvas"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch">
+      <Image x:Name="LightboxImage"
+             Stretch="Uniform"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
+    </Canvas>
+
+    <Border x:Name="LightboxTopBar" Grid.Row="0" Classes="lightboxTopBar">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <TextBlock x:Name="LightboxTitleLabel" Classes="lightboxTitle" />
+          <TextBlock x:Name="LightboxDimensionsLabel" Classes="lightboxMeta" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button x:Name="ZoomOutButton"
+                  Classes="lightboxIcon"
+                  ToolTip.Tip="{x:Static res:EditorStrings.ImageZoomOut}">
+            <material:MaterialIcon Kind="MagnifyMinusOutline" Width="18" Height="18" />
+          </Button>
+          <TextBlock x:Name="ZoomPercentLabel" Classes="lightboxZoomValue" />
+          <Button x:Name="ZoomInButton"
+                  Classes="lightboxIcon"
+                  ToolTip.Tip="{x:Static res:EditorStrings.ImageZoomIn}">
+            <material:MaterialIcon Kind="MagnifyPlusOutline" Width="18" Height="18" />
+          </Button>
+          <Button x:Name="FitToScreenButton"
+                  Classes="lightboxIcon"
+                  ToolTip.Tip="{x:Static res:EditorStrings.ImageFitToScreen}">
+            <material:MaterialIcon Kind="FitToScreenOutline" Width="18" Height="18" />
+          </Button>
+          <Button x:Name="ActualSizeButton"
+                  Classes="lightboxTextButton"
+                  Content="1:1"
+                  ToolTip.Tip="{x:Static res:EditorStrings.ImageActualSize}" />
+          <Border Classes="lightboxSeparator" />
+          <Button x:Name="CloseLightboxButton"
+                  Classes="lightboxIcon"
+                  ToolTip.Tip="{x:Static res:EditorStrings.ImageCloseViewer}">
+            <material:MaterialIcon Kind="Close" Width="18" Height="18" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border x:Name="LightboxHintPill" Grid.Row="1" Classes="lightboxHintPill">
+      <TextBlock Classes="lightboxHintText" Text="{x:Static res:EditorStrings.ImageZoomHint}" />
+    </Border>
+  </Grid>
+</rxui:ReactiveUserControl>

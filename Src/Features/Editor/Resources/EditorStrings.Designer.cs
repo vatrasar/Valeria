@@ -170,4 +170,16 @@ public static class EditorStrings
     public static string Metadata => ResourceManager.GetString("Metadata", _resourceCulture)!;
 
     public static string AdditionalProperties => ResourceManager.GetString("AdditionalProperties", _resourceCulture)!;
+
+    public static string ImageZoomIn => ResourceManager.GetString("ImageZoomIn", _resourceCulture)!;
+
+    public static string ImageZoomOut => ResourceManager.GetString("ImageZoomOut", _resourceCulture)!;
+
+    public static string ImageFitToScreen => ResourceManager.GetString("ImageFitToScreen", _resourceCulture)!;
+
+    public static string ImageActualSize => ResourceManager.GetString("ImageActualSize", _resourceCulture)!;
+
+    public static string ImageCloseViewer => ResourceManager.GetString("ImageCloseViewer", _resourceCulture)!;
+
+    public static string ImageZoomHint => ResourceManager.GetString("ImageZoomHint", _resourceCulture)!;
 }

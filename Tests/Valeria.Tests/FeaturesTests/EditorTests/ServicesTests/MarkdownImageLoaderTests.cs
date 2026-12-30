@@ -126,6 +126,108 @@ public sealed class MarkdownImageLoaderTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task LoadImageAsync_LocalFileWithFragmentAndQuery_LoadsBitmap()
+    {
+        await EvaluateAsync(async () =>
+        {
+            string filePath = await WriteTinyPngAsync("diagram.png");
+
+            Bitmap? bitmap = await _loader.LoadImageAsync($"{filePath}?raw=1#center");
+
+            Assert.NotNull(bitmap);
+            Assert.Equal(1, bitmap.PixelSize.Width);
+        });
+    }
+
+    [Fact]
+    public async Task LoadImageAsync_LocalFileWithEncodedSpacesAndUnicode_LoadsBitmap()
+    {
+        await EvaluateAsync(async () =>
+        {
+            await WriteTinyPngAsync("moje zdjęcie.png");
+            string encodedName = "moje%20zdj%C4%99cie.png";
+
+            Bitmap? bitmap = await _loader.LoadImageAsync(encodedName, _tempDirectory);
+
+            Assert.NotNull(bitmap);
+            Assert.Equal(1, bitmap.PixelSize.Width);
+        });
+    }
+
+    [Fact]
+    public async Task LoadImageAsync_FileUriWithSpaces_LoadsBitmap()
+    {
+        await EvaluateAsync(async () =>
+        {
+            string filePath = await WriteTinyPngAsync("shot one.png");
+            string fileUri = new Uri(filePath).AbsoluteUri;
+
+            Bitmap? bitmap = await _loader.LoadImageAsync(fileUri);
+
+            Assert.NotNull(bitmap);
+            Assert.Equal(1, bitmap.PixelSize.Width);
+        });
+    }
+
+    [Fact]
+    public async Task LoadImageAsync_LocalFileWithLiteralPercent_LoadsBitmap()
+    {
+        await EvaluateAsync(async () =>
+        {
+            await WriteTinyPngAsync("100%_done.png");
+
+            Bitmap? bitmap = await _loader.LoadImageAsync("100%_done.png", _tempDirectory);
+
+            Assert.NotNull(bitmap);
+            Assert.Equal(1, bitmap.PixelSize.Width);
+        });
+    }
+
+    [Fact]
+    public async Task LoadImageAsync_LocalFileWithBackslashSeparator_LoadsBitmap()
+    {
+        await EvaluateAsync(async () =>
+        {
+            string subDir = Path.Combine(_tempDirectory, "assets");
+            Directory.CreateDirectory(subDir);
+            byte[] rawBytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+            await File.WriteAllBytesAsync(Path.Combine(subDir, "win.png"), rawBytes);
+
+            Bitmap? bitmap = await _loader.LoadImageAsync(@"assets\win.png", _tempDirectory);
+
+            Assert.NotNull(bitmap);
+            Assert.Equal(1, bitmap.PixelSize.Width);
+        });
+    }
+
+    [Fact]
+    public async Task LoadImageAsync_MissingLocalFileCreatedLater_LoadsOnRetry()
+    {
+        await EvaluateAsync(async () =>
+        {
+            string fileName = "delayed.png";
+
+            Bitmap? firstAttempt = await _loader.LoadImageAsync(fileName, _tempDirectory);
+            Assert.Null(firstAttempt);
+
+            await Task.Delay(50);
+            await WriteTinyPngAsync(fileName);
+
+            Bitmap? secondAttempt = await _loader.LoadImageAsync(fileName, _tempDirectory);
+            Assert.NotNull(secondAttempt);
+            Assert.Equal(1, secondAttempt.PixelSize.Width);
+        });
+    }
+
+    private async Task<string> WriteTinyPngAsync(string fileName)
+    {
+        string filePath = Path.Combine(_tempDirectory, fileName);
+        byte[] rawBytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        await File.WriteAllBytesAsync(filePath, rawBytes);
+        return filePath;
+    }
+
     private static Task EvaluateAsync(Func<Task> evaluate)
     {
         HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(Assembly.GetExecutingAssembly());

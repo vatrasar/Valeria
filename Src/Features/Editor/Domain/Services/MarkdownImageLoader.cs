@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -35,8 +36,14 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
             return Task.FromResult<Bitmap?>(null);
 
         string cacheKey = BuildCacheKey(url, baseDirectory);
+        bool isRemote = IsHttpUri(url.Trim());
 
-        return _cache.GetOrAdd(cacheKey, _ => FetchImageAsync(url, baseDirectory));
+        Task<Bitmap?> loadTask = _cache.GetOrAdd(cacheKey, _ => FetchImageAsync(url, baseDirectory));
+
+        if (!isRemote)
+            _ = RemoveCacheEntryIfFailedAsync(cacheKey, loadTask);
+
+        return loadTask;
     }
 
     /// <summary>
@@ -73,6 +80,23 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
         _cache.Clear();
     }
 
+    private async Task RemoveCacheEntryIfFailedAsync(string cacheKey, Task<Bitmap?> loadTask)
+    {
+        Bitmap? result = null;
+        try
+        {
+            result = await loadTask.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            _cache.TryRemove(new KeyValuePair<string, Task<Bitmap?>>(cacheKey, loadTask));
+            return;
+        }
+
+        if (result is null)
+            _cache.TryRemove(new KeyValuePair<string, Task<Bitmap?>>(cacheKey, loadTask));
+    }
+
     private static HttpClient CreateDefaultHttpClient()
     {
         HttpClient client = new() { Timeout = DefaultTimeout };
@@ -91,7 +115,7 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
 
     private async Task<Bitmap?> FetchImageAsync(string url, string? baseDirectory)
     {
-        string trimmed = url.Trim();
+        string trimmed = UnwrapAngleBrackets(url.Trim());
 
         if (IsDataUri(trimmed))
             return LoadDataUri(trimmed);
@@ -100,9 +124,17 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
             return await LoadRemoteImageAsync(trimmed).ConfigureAwait(false);
 
         if (IsFileUri(trimmed))
-            return LoadFileUri(trimmed);
+            return await Task.Run(() => LoadFileUri(trimmed, baseDirectory)).ConfigureAwait(false);
 
         return await Task.Run(() => ResolveAndLoadLocalFile(trimmed, baseDirectory)).ConfigureAwait(false);
+    }
+
+    private static string UnwrapAngleBrackets(string value)
+    {
+        if (value.Length >= 2 && value[0] == '<' && value[^1] == '>')
+            return value[1..^1].Trim();
+
+        return value;
     }
 
     private static bool IsDataUri(string url)
@@ -118,7 +150,7 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
 
     private static bool IsFileUri(string url)
     {
-        return url.StartsWith("file://", StringComparison.OrdinalIgnoreCase);
+        return url.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Bitmap? LoadDataUri(string url)
@@ -174,42 +206,151 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
         }
     }
 
-    private static Bitmap? LoadFileUri(string url)
+    private static Bitmap? LoadFileUri(string url, string? baseDirectory)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed) || !parsed.IsFile)
-            return null;
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed) && parsed.IsFile)
+        {
+            Bitmap? loaded = LoadLocalFile(parsed.LocalPath);
+            if (loaded is not null)
+                return loaded;
+        }
 
-        return LoadLocalFile(parsed.LocalPath);
+        string stripped = StripFileScheme(url);
+        return ResolveAndLoadLocalFile(stripped, baseDirectory);
+    }
+
+    private static string StripFileScheme(string url)
+    {
+        if (url.StartsWith("file://localhost/", StringComparison.OrdinalIgnoreCase))
+            return url["file://localhost".Length..];
+
+        if (url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            return url["file://".Length..];
+
+        if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            return url["file:".Length..];
+
+        return url;
     }
 
     private static Bitmap? ResolveAndLoadLocalFile(string url, string? baseDirectory)
     {
-        string unescaped = Uri.UnescapeDataString(url);
-        string normalized = CleanPath(unescaped);
+        string normalized = NormalizeLocalPath(url);
+        if (string.IsNullOrWhiteSpace(normalized))
+            return null;
 
-        if (Path.IsPathRooted(normalized))
-            return LoadLocalFile(normalized);
-
-        if (!string.IsNullOrWhiteSpace(baseDirectory))
+        foreach (string variant in EnumerateSeparatorVariants(normalized))
         {
-            string combined = Path.GetFullPath(Path.Combine(baseDirectory, normalized));
-            Bitmap? fromBase = LoadLocalFile(combined);
-            if (fromBase is not null)
-                return fromBase;
+            Bitmap? bitmap = TryLoadPathVariant(variant, baseDirectory);
+            if (bitmap is not null)
+                return bitmap;
         }
 
-        string fallback = Path.GetFullPath(normalized);
+        return null;
+    }
 
-        return LoadLocalFile(fallback);
+    private static string NormalizeLocalPath(string rawUrl)
+    {
+        string unescaped = SafeUnescapeDataString(rawUrl);
+        string cleaned = CleanPath(unescaped);
+        return ExpandHomeDirectory(cleaned);
+    }
+
+    private static string SafeUnescapeDataString(string value)
+    {
+        try
+        {
+            return Uri.UnescapeDataString(value);
+        }
+        catch (UriFormatException)
+        {
+            return value;
+        }
     }
 
     private static string CleanPath(string path)
     {
         int queryIndex = path.IndexOf('?');
-        if (queryIndex > 0)
-            return path[..queryIndex];
+        int fragmentIndex = path.IndexOf('#');
+        int cutIndex = ResolveCutIndex(queryIndex, fragmentIndex);
+
+        if (cutIndex > 0)
+            return path[..cutIndex];
 
         return path;
+    }
+
+    private static int ResolveCutIndex(int queryIndex, int fragmentIndex)
+    {
+        if (queryIndex > 0 && fragmentIndex > 0)
+            return Math.Min(queryIndex, fragmentIndex);
+
+        return Math.Max(queryIndex, fragmentIndex);
+    }
+
+    private static string ExpandHomeDirectory(string path)
+    {
+        if (path == "~")
+            return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        if (!path.StartsWith("~/", StringComparison.Ordinal) && !path.StartsWith("~\\", StringComparison.Ordinal))
+            return path;
+
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrEmpty(home))
+            return path;
+
+        return Path.Combine(home, path[2..]);
+    }
+
+    private static IEnumerable<string> EnumerateSeparatorVariants(string path)
+    {
+        yield return path;
+
+        char foreignSeparator = Path.DirectorySeparatorChar == '/' ? '\\' : '/';
+        if (path.Contains(foreignSeparator))
+            yield return path.Replace(foreignSeparator, Path.DirectorySeparatorChar);
+    }
+
+    private static Bitmap? TryLoadPathVariant(string path, string? baseDirectory)
+    {
+        if (Path.IsPathRooted(path))
+            return LoadLocalFile(path);
+
+        if (!string.IsNullOrWhiteSpace(baseDirectory))
+        {
+            string? combined = TryCombineFullPath(baseDirectory, path);
+            Bitmap? fromBase = combined is null ? null : LoadLocalFile(combined);
+            if (fromBase is not null)
+                return fromBase;
+        }
+
+        string? fallback = TryGetFullPath(path);
+        return fallback is null ? null : LoadLocalFile(fallback);
+    }
+
+    private static string? TryCombineFullPath(string baseDirectory, string relativePath)
+    {
+        try
+        {
+            return Path.GetFullPath(Path.Combine(baseDirectory, relativePath));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static string? TryGetFullPath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static Bitmap? LoadLocalFile(string filePath)
@@ -219,7 +360,7 @@ public sealed class MarkdownImageLoader : IMarkdownImageLoader, IDisposable
             if (!File.Exists(filePath))
                 return null;
 
-            using FileStream stream = File.OpenRead(filePath);
+            using FileStream stream = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
             return new Bitmap(stream);
         }

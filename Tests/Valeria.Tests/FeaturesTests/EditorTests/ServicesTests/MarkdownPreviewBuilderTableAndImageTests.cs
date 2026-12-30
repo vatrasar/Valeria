@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Valeria.Src.Core.Config;
 using Valeria.Src.Core.Markdown;
 using Valeria.Src.Features.Editor.Domain.Services;
+using Valeria.Src.Features.Editor.UI.Screens.EditorScreen;
 using Xunit;
 
 namespace Valeria.Tests.FeaturesTests.EditorTests.ServicesTests;
@@ -216,6 +217,51 @@ public sealed class MarkdownPreviewBuilderTableAndImageTests
             if (Directory.Exists(tempDir))
                 Directory.Delete(tempDir, true);
         }
+    }
+
+    [Fact]
+    public async Task BuildBlocks_ImageCached_MarksContainerInteractiveForClickAndSyncExclusion()
+    {
+        const string tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        await _imageLoader.LoadImageAsync(tinyPng);
+
+        (bool isInteractive, bool isExcludedFromSync) = await MarkdownPreviewTestHelpers.EvaluateAsync(() =>
+        {
+            SelectableTextBlock textBlock = Build($"![Zoomable]({tinyPng})")
+                .SelectMany(MarkdownPreviewTestHelpers.Descendants<SelectableTextBlock>)
+                .First();
+
+            InlineUIContainer container = textBlock.Inlines!.OfType<InlineUIContainer>().First();
+            Border border = Assert.IsType<Border>(container.Child);
+            Image image = Assert.IsType<Image>(border.Child);
+
+            return (
+                MarkdownImageInteraction.GetIsInteractiveImage(border),
+                EditorSyncResolver.IsInteractiveChild(image));
+        });
+
+        Assert.True(isInteractive);
+        Assert.True(isExcludedFromSync);
+    }
+
+    [Fact]
+    public async Task BuildBlocks_ImageUncached_IsNotMarkedInteractive()
+    {
+        const string url = "https://example.com/photo.png";
+
+        bool isInteractive = await MarkdownPreviewTestHelpers.EvaluateAsync(() =>
+        {
+            SelectableTextBlock textBlock = Build($"![Sample Image]({url})")
+                .SelectMany(MarkdownPreviewTestHelpers.Descendants<SelectableTextBlock>)
+                .First();
+
+            InlineUIContainer container = textBlock.Inlines!.OfType<InlineUIContainer>().First();
+            Border border = Assert.IsType<Border>(container.Child);
+
+            return MarkdownImageInteraction.GetIsInteractiveImage(border);
+        });
+
+        Assert.False(isInteractive);
     }
 
     private IReadOnlyList<Control> Build(string markdown, string? baseDirectory = null)

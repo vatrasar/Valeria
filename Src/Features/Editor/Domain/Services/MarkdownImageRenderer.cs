@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -39,11 +41,11 @@ internal sealed class MarkdownImageRenderer
         {
             if (cachedBitmap is not null)
             {
-                container.Child = CreateImageView(cachedBitmap);
+                ApplyLoadedImage(container, cachedBitmap, image);
                 return container;
             }
 
-            container.Child = CreateBrokenImagePlaceholder(image, theme);
+            ApplyBrokenPlaceholder(container, image, theme);
             return container;
         }
 
@@ -66,11 +68,23 @@ internal sealed class MarkdownImageRenderer
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (bitmap is not null)
-                        container.Child = CreateImageView(bitmap);
+                        ApplyLoadedImage(container, bitmap, image);
                     else
-                        container.Child = CreateBrokenImagePlaceholder(image, theme);
+                        ApplyBrokenPlaceholder(container, image, theme);
                 });
             }, TaskScheduler.Default);
+    }
+
+    private void ApplyLoadedImage(Border container, Bitmap bitmap, ImageSpan image)
+    {
+        container.Child = CreateImageView(bitmap);
+        MarkdownImageInteraction.AttachClickHandler(container, bitmap, FormatImageTitle(image), image.Url);
+    }
+
+    private static void ApplyBrokenPlaceholder(Border container, ImageSpan image, ThemeResources theme)
+    {
+        MarkdownImageInteraction.DetachClickHandler(container);
+        container.Child = CreateBrokenImagePlaceholder(image, theme);
     }
 
     private Image CreateImageView(Bitmap bitmap)
@@ -160,5 +174,24 @@ internal sealed class MarkdownImageRenderer
             return image.Url;
 
         return $"{image.AlternativeText} ({image.Url})";
+    }
+
+    private static string FormatImageTitle(ImageSpan image)
+    {
+        if (!string.IsNullOrWhiteSpace(image.AlternativeText))
+            return image.AlternativeText;
+
+        if (image.Url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            return Resources.EditorStrings.ImagePlaceholder;
+
+        try
+        {
+            string fileName = Path.GetFileName(image.Url.Split('?', '#')[0]);
+            return string.IsNullOrWhiteSpace(fileName) ? image.Url : Uri.UnescapeDataString(fileName);
+        }
+        catch (Exception)
+        {
+            return image.Url;
+        }
     }
 }
